@@ -20,11 +20,11 @@ const PORTAL_PATHS = ['/member', '/units', '/referral', '/incomes', '/ledger', '
 export default function SiteNav() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { setCartOpen, cartTotal, toast, setSearchQuery } = useStore();
+  const { user, setCartOpen, cartTotal, toast, setSearchQuery } = useStore();
 
   return (
     <nav className="site-nav" aria-label="Main navigation">
-      {LINKS.map(([to, label]) => {
+      {LINKS.filter(([to]) => to !== '/member' || Boolean(user)).map(([to, label]) => {
         const isActive =
           pathname === to || (to === '/member' && PORTAL_PATHS.includes(pathname));
         return (
