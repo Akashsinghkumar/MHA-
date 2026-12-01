@@ -1,13 +1,19 @@
 import prisma from '../config/db.js';
+import { cacheGet, cacheSet } from '../config/redis.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
 
 export async function listHeroBanners(_req, res, next) {
   try {
+    const cached = await cacheGet('mha:banners');
+    if (cached) return res.json(cached);
+
     const banners = await prisma.heroBanner.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
     });
-    res.json({ banners });
+    const payload = { banners };
+    await cacheSet('mha:banners', payload, 120);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -15,9 +21,14 @@ export async function listHeroBanners(_req, res, next) {
 
 export async function getSiteContent(_req, res, next) {
   try {
+    const cached = await cacheGet('mha:site-content');
+    if (cached) return res.json(cached);
+
     const rows = await prisma.pageContent.findMany();
     const content = Object.fromEntries(rows.map((r) => [r.pageKey, r]));
-    res.json({ content });
+    const payload = { content };
+    await cacheSet('mha:site-content', payload, 120);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -25,6 +36,9 @@ export async function getSiteContent(_req, res, next) {
 
 export async function listActiveOffers(_req, res, next) {
   try {
+    const cached = await cacheGet('mha:offers');
+    if (cached) return res.json(cached);
+
     const now = new Date();
     const offers = await prisma.offer.findMany({
       where: {
@@ -38,7 +52,9 @@ export async function listActiveOffers(_req, res, next) {
       },
       orderBy: { id: 'asc' },
     });
-    res.json({ offers });
+    const payload = { offers };
+    await cacheSet('mha:offers', payload, 120);
+    res.json(payload);
   } catch (err) {
     next(err);
   }

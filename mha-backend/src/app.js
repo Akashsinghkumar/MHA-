@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import env from './config/env.js';
 import prisma from './config/db.js';
+import { getRedisStatus } from './config/redis.js';
 import apiRoutes from './routes/index.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
@@ -58,11 +59,15 @@ app.use('/uploads', express.static(path.resolve('uploads')));
 
 app.get('/health', async (_req, res) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    const [, redisStatus] = await Promise.all([
+      prisma.$queryRaw`SELECT 1`,
+      getRedisStatus(),
+    ]);
     res.json({
       status: 'ok',
       service: 'mha-backend',
       database: 'connected',
+      redis: redisStatus,
       environment: env.nodeEnv,
       uptimeSeconds: Math.round(process.uptime()),
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),

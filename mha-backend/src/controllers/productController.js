@@ -1,13 +1,19 @@
 import prisma from '../config/db.js';
+import { cacheGet, cacheSet } from '../config/redis.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 export async function listCategories(_req, res, next) {
   try {
+    const cached = await cacheGet('mha:categories');
+    if (cached) return res.json(cached);
+
     const categories = await prisma.category.findMany({
       orderBy: { sortOrder: 'asc' },
       include: { _count: { select: { products: true } } },
     });
-    res.json({ categories });
+    const payload = { categories };
+    await cacheSet('mha:categories', payload, 300);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -15,6 +21,9 @@ export async function listCategories(_req, res, next) {
 
 export async function listProducts(req, res, next) {
   try {
+    const cacheKey = `mha:products:${JSON.stringify(req.query || {})}`;
+    const cached = await cacheGet(cacheKey);
+    if (cached) return res.json(cached);
     const {
       category,
       subcategory,
@@ -74,7 +83,7 @@ export async function listProducts(req, res, next) {
       prisma.product.count({ where }),
     ]);
 
-    res.json({
+    const payload = {
       products: products.map((p) => ({
         ...p,
         tags: Array.isArray(p.tags)
@@ -93,7 +102,9 @@ export async function listProducts(req, res, next) {
         limit: take,
         totalPages: Math.ceil(total / take),
       },
-    });
+    };
+    await cacheSet(`mha:products:${JSON.stringify(req.query || {})}`, payload, 120);
+    res.json(payload);
   } catch (err) {
     next(err);
   }

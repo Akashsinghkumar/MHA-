@@ -49,6 +49,7 @@ import {
 } from '../controllers/adminController.js';
 import { requireAdmin, requirePermission } from '../middleware/adminAuth.js';
 import { upload } from '../middleware/upload.js';
+import { cacheDelPattern } from '../config/redis.js';
 
 const router = Router();
 
@@ -65,6 +66,14 @@ router.post('/forgot-password/send-otp', adminLoginLimiter, adminSendResetOtp);
 router.post('/forgot-password/reset', adminLoginLimiter, adminResetPassword);
 
 router.use(requireAdmin);
+router.use((req, res, next) => {
+  if (req.method !== 'GET') {
+    res.on('finish', () => {
+      if (res.statusCode < 400) cacheDelPattern('mha:*');
+    });
+  }
+  next();
+});
 router.put('/profile', adminUpdateProfile);
 router.put('/change-password', adminChangePassword);
 router.post('/register', requirePermission('*'), adminRegister);
