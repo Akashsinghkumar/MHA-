@@ -85,20 +85,24 @@ export default function AdminAuthPage({ onAuth }) {
       <div className="admin-split-card">
         <aside className="admin-split-brand">
           <div>
-            <div className="admin-brand-title">MHA</div>
-            <div className="admin-brand-sub">ADMIN CONTROL CENTER</div>
+            <img
+              src="/favicon.png"
+              alt="MHA Logo"
+              style={{ height: '38px', width: 'auto', display: 'block', marginBottom: '6px' }}
+            />
+            <div className="admin-brand-sub">OPERATIONS PORTAL</div>
           </div>
 
           <div className="admin-brand-panel">
-            <div className="admin-panel-pill">OWNER &amp; STAFF ACCESS</div>
+            <div className="admin-panel-pill">STORE WORKSPACE</div>
             <div className="admin-panel-stats">
               <div>
-                <strong>2FA OTP</strong>
-                <span>Email Verified</span>
+                <strong>Catalog</strong>
+                <span>Products &amp; CMS</span>
               </div>
               <div>
-                <strong>Audit</strong>
-                <span>Login Tracking</span>
+                <strong>Orders</strong>
+                <span>Tracking &amp; Reports</span>
               </div>
             </div>
           </div>
@@ -109,8 +113,8 @@ export default function AdminAuthPage({ onAuth }) {
           </div>
 
           <div className="admin-brand-badges">
-            <span>🛡️ Super Admin Only Staff Creation</span>
-            <span>🔒 Email OTP 2FA &amp; Recovery</span>
+            <span>📦 Inventory &amp; Orders</span>
+            <span>📊 Live Store Analytics</span>
           </div>
         </aside>
 
