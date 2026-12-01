@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiFetch, getToken, setToken, resolveBackendImage, IS_REMOTE_WITHOUT_API } from '../api.js';
-import { authClient } from '../neonAuth.js';
 import { FALLBACK_BANNERS, FALLBACK_PRODUCTS, FALLBACK_OFFERS, FALLBACK_FAQS } from '../data/fallbackCatalog.js';
 
 const StoreContext = createContext(null);
@@ -105,22 +104,6 @@ export function StoreProvider({ children }) {
       } catch {
         setBackendConnected(false);
       }
-    }
-
-    if (authClient) {
-      try {
-        const sessionRes = await authClient.getSession();
-        if (sessionRes?.data?.user) {
-          const u = sessionRes.data.user;
-          setUser({
-            id: u.id,
-            name: u.name || u.email?.split('@')[0] || 'Member',
-            email: u.email,
-            kycStatus: 'Pending',
-            referralCode: 'MHA-MEMBER',
-          });
-        }
-      } catch {}
     }
 
     if (getToken()) {
