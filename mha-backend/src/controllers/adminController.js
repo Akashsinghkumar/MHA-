@@ -7,6 +7,7 @@ import { getUploadedFileUrl } from '../services/uploadService.js';
 import { createAndSendOtp, verifyOtpCode } from '../services/otpService.js';
 import { refundGatewayPayment } from '../services/paymentService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
+import { verifyFirebaseIdToken } from '../services/firebaseAuthService.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -102,45 +103,64 @@ export async function adminLogin(req, res, next) {
   }
 }
 
+async function issueAdminSocialSession(email, providerLabel, ip) {
+  if (!email) {
+    throw new AppError('Verified email is required for Admin Sign-In.', 400);
+  }
+  const admin = await prisma.adminUser.findFirst({
+    where: {
+      email: { equals: email, mode: 'insensitive' },
+    },
+  });
+  if (!admin || !admin.isActive) {
+    throw new AppError(
+      `No active admin account found for ${email}. Ask your Super Admin to add this Gmail in Staff settings.`,
+      403
+    );
+  }
+
+  await prisma.adminUser.update({
+    where: { id: admin.id },
+    data: { lastLoginAt: new Date() },
+  });
+
+  const token = jwt.sign({ adminId: admin.id, role: admin.role }, env.adminJwtSecret, {
+    expiresIn: env.adminJwtExpiresIn,
+  });
+
+  await logAdminAction(admin.id, 'ADMIN_LOGIN', `${providerLabel} as ${admin.username} (${email})`, ip);
+
+  return {
+    admin: {
+      id: admin.id,
+      username: admin.username,
+      email: admin.email,
+      role: admin.role,
+      permissions: admin.permissions,
+      mustChangePassword: false,
+    },
+    token,
+  };
+}
+
 export async function adminGoogleLogin(req, res, next) {
   try {
     const { idToken } = req.body;
     const profile = await verifyGoogleIdToken(idToken);
+    res.json(await issueAdminSocialSession(profile.email, 'Google Sign-In', req.ip));
+  } catch (err) {
+    next(err);
+  }
+}
 
-    const admin = await prisma.adminUser.findFirst({
-      where: {
-        email: { equals: profile.email, mode: 'insensitive' },
-      },
-    });
-    if (!admin || !admin.isActive) {
-      throw new AppError(
-        `No active admin account found for ${profile.email}. Ask your Super Admin to add this Gmail in Staff settings.`,
-        403
-      );
+export async function adminFirebaseLogin(req, res, next) {
+  try {
+    const { idToken } = req.body;
+    const profile = await verifyFirebaseIdToken(idToken);
+    if (!profile.emailVerified) {
+      throw new AppError('Your Gmail account email is not verified.', 401);
     }
-
-    await prisma.adminUser.update({
-      where: { id: admin.id },
-      data: { lastLoginAt: new Date() },
-    });
-
-    const token = jwt.sign({ adminId: admin.id, role: admin.role }, env.adminJwtSecret, {
-      expiresIn: env.adminJwtExpiresIn,
-    });
-
-    await logAdminAction(admin.id, 'ADMIN_LOGIN', `Google Sign-In as ${admin.username} (${profile.email})`, req.ip);
-
-    res.json({
-      admin: {
-        id: admin.id,
-        username: admin.username,
-        email: admin.email,
-        role: admin.role,
-        permissions: admin.permissions,
-        mustChangePassword: false,
-      },
-      token,
-    });
+    res.json(await issueAdminSocialSession(profile.email, 'Firebase Google Sign-In', req.ip));
   } catch (err) {
     next(err);
   }

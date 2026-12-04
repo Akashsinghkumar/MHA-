@@ -17,6 +17,12 @@ const env = {
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   storageProvider: process.env.STORAGE_PROVIDER || 'local',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
+  firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
+  firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
+  firebaseApiKey: process.env.FIREBASE_API_KEY || '',
+  firebaseAuthDomain: process.env.FIREBASE_AUTH_DOMAIN || '',
+  firebaseAppId: process.env.FIREBASE_APP_ID || '',
 };
 
 export default env;

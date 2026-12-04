@@ -54,19 +54,21 @@ export default function LoginPage() {
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [pendingGoogleToken, setPendingGoogleToken] = useState('');
+  const [pendingGoogleProvider, setPendingGoogleProvider] = useState('firebase');
   const [pendingGoogleProfile, setPendingGoogleProfile] = useState(null);
   const [googlePhone, setGooglePhone] = useState('');
 
   const { setUser, toast } = useStore();
   const navigate = useNavigate();
 
-  const handleGoogleToken = useCallback(async (idToken) => {
+  const handleGoogleToken = useCallback(async (idToken, provider = 'google') => {
     setError('');
     setInfo('');
     setLoading(true);
+    const endpoint = provider === 'firebase' ? '/auth/firebase' : '/auth/google';
     try {
       const cleanPhone = cleanPhoneInput(phone || googlePhone);
-      const res = await apiFetch('/auth/google', {
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify({
           idToken,
@@ -76,6 +78,7 @@ export default function LoginPage() {
       });
       if (res.needsPhone) {
         setPendingGoogleToken(idToken);
+        setPendingGoogleProvider(provider);
         setPendingGoogleProfile(res.googleProfile);
         setInfo(`Verified Gmail: ${res.googleProfile.email}. Enter your 10-digit mobile number to complete registration.`);
         return;
@@ -100,8 +103,9 @@ export default function LoginPage() {
     }
     setError('');
     setLoading(true);
+    const endpoint = pendingGoogleProvider === 'firebase' ? '/auth/firebase' : '/auth/google';
     try {
-      const res = await apiFetch('/auth/google', {
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify({
           idToken: pendingGoogleToken,

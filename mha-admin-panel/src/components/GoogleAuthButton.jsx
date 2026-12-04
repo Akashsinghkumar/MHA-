@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getApps, initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { apiFetch } from '../api.js';
 
 let gisPromise = null;
@@ -24,6 +26,17 @@ function loadGoogleGis() {
   return gisPromise;
 }
 
+function getEnvFirebaseConfig() {
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY || '';
+  const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '';
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || '';
+  const appId = import.meta.env.VITE_FIREBASE_APP_ID || '';
+  if (apiKey && authDomain && projectId) {
+    return { apiKey, authDomain, projectId, ...(appId ? { appId } : {}) };
+  }
+  return null;
+}
+
 export default function GoogleAuthButton({
   onToken,
   onError,
@@ -31,24 +44,36 @@ export default function GoogleAuthButton({
   fallbackLabel = 'Sign in with Google',
 }) {
   const btnRef = useRef(null);
+  const [firebaseConfig, setFirebaseConfig] = useState(getEnvFirebaseConfig);
   const [clientId, setClientId] = useState(() => import.meta.env.VITE_GOOGLE_CLIENT_ID || '');
   const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    if (clientId) return;
-    apiFetch('/auth/google-config')
-      .then((res) => {
-        if (active && res?.clientId) setClientId(res.clientId);
-      })
-      .catch(() => {});
+    if (!firebaseConfig) {
+      apiFetch('/auth/firebase-config')
+        .then((res) => {
+          if (active && res?.enabled && res?.config) {
+            setFirebaseConfig(res.config);
+          }
+        })
+        .catch(() => {});
+    }
+    if (!clientId) {
+      apiFetch('/auth/google-config')
+        .then((res) => {
+          if (active && res?.clientId) setClientId(res.clientId);
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
-  }, [clientId]);
+  }, [firebaseConfig, clientId]);
 
   useEffect(() => {
-    if (!clientId || !btnRef.current) return;
+    if (firebaseConfig || !clientId || !btnRef.current) return;
     let cancelled = false;
     loadGoogleGis()
       .then(() => {
@@ -57,7 +82,7 @@ export default function GoogleAuthButton({
           client_id: clientId,
           callback: (response) => {
             if (response?.credential) {
-              onToken(response.credential);
+              onToken(response.credential, 'google');
             } else if (onError) {
               onError('Google Sign-In did not return a credential.');
             }
@@ -79,9 +104,38 @@ export default function GoogleAuthButton({
     return () => {
       cancelled = true;
     };
-  }, [clientId, text, onToken, onError]);
+  }, [firebaseConfig, clientId, text, onToken, onError]);
 
-  if (clientId && ready) {
+  async function handleFirebasePopup() {
+    if (!firebaseConfig) {
+      if (onError) {
+        onError(
+          clientId
+            ? 'Google Sign-In script is still loading. Please try again in a second.'
+            : 'Firebase / Google Sign-In is not configured yet. Add FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN & FIREBASE_PROJECT_ID in backend env.'
+        );
+      }
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await signInWithPopup(auth, provider);
+      const idToken = await result.user.getIdToken();
+      onToken(idToken, 'firebase');
+    } catch (err) {
+      if (err?.code === 'auth/popup-closed-by-user') return;
+      if (onError) onError(err?.message || 'Firebase Google Sign-In failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!firebaseConfig && clientId && ready) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
         <div ref={btnRef} />
@@ -91,19 +145,12 @@ export default function GoogleAuthButton({
 
   return (
     <div style={{ width: '100%' }}>
-      {clientId ? <div ref={btnRef} style={{ display: 'flex', justifyContent: 'center' }} /> : null}
-      {!ready && (
+      {!firebaseConfig && clientId ? <div ref={btnRef} style={{ display: 'flex', justifyContent: 'center' }} /> : null}
+      {(firebaseConfig || !ready) && (
         <button
           type="button"
-          onClick={() => {
-            if (onError) {
-              onError(
-                clientId
-                  ? 'Google Sign-In script is still loading. Please try again in a second.'
-                  : 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID in backend environment variables.'
-              );
-            }
-          }}
+          disabled={busy}
+          onClick={handleFirebasePopup}
           style={{
             width: '100%',
             height: '44px',
@@ -113,7 +160,7 @@ export default function GoogleAuthButton({
             color: '#1e293b',
             fontWeight: 600,
             fontSize: '14px',
-            cursor: 'pointer',
+            cursor: busy ? 'wait' : 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -121,7 +168,7 @@ export default function GoogleAuthButton({
           }}
         >
           <span style={{ fontWeight: 800, color: '#4285F4', fontSize: '16px' }}>G</span>
-          <span>{fallbackLabel}</span>
+          <span>{busy ? 'Opening Google…' : fallbackLabel}</span>
         </button>
       )}
     </div>

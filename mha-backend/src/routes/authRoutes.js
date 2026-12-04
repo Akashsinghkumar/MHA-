@@ -6,6 +6,8 @@ import {
   login,
   getGoogleConfig,
   googleAuth,
+  getFirebaseConfig,
+  firebaseAuth,
   sendOtp,
   verifyOtp,
   resetPassword,
@@ -82,6 +84,8 @@ const resetPasswordSchema = z.object({
 router.get('/referral/:code', checkReferralCode);
 router.get('/google-config', getGoogleConfig);
 router.post('/google', googleAuth);
+router.get('/firebase-config', getFirebaseConfig);
+router.post('/firebase', firebaseAuth);
 router.post('/send-otp', otpLimiter, validateBody(sendOtpSchema), sendOtp);
 router.post('/verify-otp', otpLimiter, validateBody(verifyOtpSchema), verifyOtp);
 router.post('/reset-password', otpLimiter, validateBody(resetPasswordSchema), resetPassword);

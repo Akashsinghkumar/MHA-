@@ -20,12 +20,13 @@ export default function AdminAuthPage({ onAuth }) {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleGoogleAdminLogin = useCallback(async (idToken) => {
+  const handleGoogleAdminLogin = useCallback(async (idToken, provider = 'google') => {
     setError('');
     setInfo('');
     setLoading(true);
+    const endpoint = provider === 'firebase' ? '/admin/firebase-login' : '/admin/google-login';
     try {
-      const data = await apiFetch('/admin/google-login', {
+      const data = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify({ idToken }),
       });
