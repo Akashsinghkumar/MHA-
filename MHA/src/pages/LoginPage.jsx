@@ -19,9 +19,10 @@ function cleanPhoneInput(val) {
 
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState(() => (searchParams.get('ref') ? 'register' : 'register'));
+  const [tab, setTab] = useState(() => (searchParams.get('ref') ? 'register' : 'login'));
   const [loginMode, setLoginMode] = useState('otp');
   const [loginChannel, setLoginChannel] = useState('email');
+  const [showPass, setShowPass] = useState(false);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -338,42 +339,36 @@ export default function LoginPage() {
     <section className="auth-split-wrap">
       <div className="auth-split-card">
         <aside className="auth-split-brand">
-          <div>
-            <div className="auth-brand-title">MHA</div>
-            <div className="auth-brand-sub">ONLINE SHOPPING</div>
+          <div className="auth-brand-copy">
+            <h2>Simplify<br />shopping With<br />MHA Store.</h2>
+            <p>
+              Discover Furniture, Electronics, EV Scooters &amp; Accessories with fast delivery and secure checkout.
+            </p>
           </div>
 
           <div className="auth-brand-visual">
             <img src={siteImg('Electronics-Appliance.webp')} alt="MHA Home & Electronics" />
           </div>
-
-          <div className="auth-brand-copy">
-            <h2>Upgrade your home.<br />Elevate your lifestyle.</h2>
-            <p>Bringing quality to better life.</p>
-          </div>
-
-          <div className="auth-brand-badges">
-            <span>🛡️ Secure Shopping</span>
-            <span>📦 Quality Products</span>
-          </div>
         </aside>
 
         <form className="auth-split-form" onSubmit={handleSubmit}>
           <div className="auth-form-top">
-            <small>{tab === 'register' ? 'NEW CUSTOMER' : tab === 'forgot' ? 'ACCOUNT RECOVERY' : 'WELCOME BACK'}</small>
             <button type="button" className="auth-home-link" onClick={() => navigate('/')}>
-              ← Back to Home
+              ← Back to Store
             </button>
           </div>
 
-          <h1>{tab === 'register' ? 'Create your account' : tab === 'forgot' ? 'Reset your password' : 'Sign in to your account'}</h1>
-          <p className="auth-form-subtitle">
-            {tab === 'register'
-              ? 'Start your shopping journey with MHA.'
-              : tab === 'forgot'
-                ? 'Verify via Email, SMS, or WhatsApp OTP to set a new password.'
-                : 'Access your orders, referral network, and rewards.'}
-          </p>
+          <div className="auth-form-brand-center">
+            <img src="/favicon.png" alt="MHA" className="auth-center-logo" />
+            <h1>{tab === 'register' ? 'Create Account' : tab === 'forgot' ? 'Reset Password' : 'Welcome Back'}</h1>
+            <p className="auth-form-subtitle">
+              {tab === 'register'
+                ? 'Start your shopping journey with MHA.'
+                : tab === 'forgot'
+                  ? 'Verify via Email, SMS, or WhatsApp OTP to set a new password.'
+                  : 'Please login to your account'}
+            </p>
+          </div>
 
           {tab === 'register' ? (
             <>
@@ -712,14 +707,24 @@ export default function LoginPage() {
                 <>
                   <label>
                     Password
-                    <input
-                      className="auth-pill-input"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      placeholder="Enter your password"
-                    />
+                    <div className="auth-pass-wrap">
+                      <input
+                        className="auth-pill-input"
+                        type={showPass ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        placeholder="Password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-eye-btn"
+                        onClick={() => setShowPass((v) => !v)}
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                      >
+                        {showPass ? '🙈' : '👁️'}
+                      </button>
+                    </div>
                   </label>
                   <div style={{ textAlign: 'right', marginTop: '-4px' }}>
                     <button
@@ -727,7 +732,7 @@ export default function LoginPage() {
                       className="auth-home-link"
                       onClick={() => { setTab('forgot'); setError(''); setInfo(''); }}
                     >
-                      Forgot password?
+                      Forgot Password?
                     </button>
                   </div>
                 </>

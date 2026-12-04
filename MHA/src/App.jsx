@@ -36,6 +36,7 @@ const PAGE_TITLES = {
 
 export default function App() {
   const { pathname } = useLocation();
+  const isAuthPage = pathname === '/login';
   useEffect(() => {
     const map = {
       '/': 'home',
@@ -62,8 +63,8 @@ export default function App() {
 
   return (
     <>
-      <Header />
-      <SiteNav />
+      {!isAuthPage && <Header />}
+      {!isAuthPage && <SiteNav />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/shop" element={<ShopPage />} />
@@ -86,7 +87,7 @@ export default function App() {
         <Route path="/shipping-refund-policy" element={<PolicyPage type="shipping" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <Footer />
+      {!isAuthPage && <Footer />}
       <CartDrawer />
       <ProductModal />
       <CheckoutModal />
