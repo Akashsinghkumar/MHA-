@@ -247,6 +247,36 @@ export async function adminUpdateProfile(req, res, next) {
   }
 }
 
+const ALL_STAFF_PERMISSIONS = [
+  'products',
+  'categories',
+  'orders',
+  'users',
+  'kyc',
+  'offers',
+  'gallery',
+  'support',
+  'finance',
+  'settings',
+  'logs',
+];
+
+const ROLE_DEFAULT_PERMISSIONS = {
+  SUPER_ADMIN: ['*'],
+  MANAGER: ['products', 'categories', 'orders', 'users', 'kyc', 'offers', 'gallery', 'support', 'logs'],
+  SUPPORT_STAFF: ['orders', 'users', 'kyc', 'support'],
+  FINANCE: ['orders', 'users', 'kyc', 'finance', 'logs'],
+};
+
+function resolveStaffPermissions(role, customPermissions) {
+  if (role === 'SUPER_ADMIN') return ['*'];
+  if (Array.isArray(customPermissions)) {
+    const cleaned = customPermissions.filter((p) => ALL_STAFF_PERMISSIONS.includes(p));
+    if (cleaned.length > 0) return Array.from(new Set(cleaned));
+  }
+  return ROLE_DEFAULT_PERMISSIONS[role] || ROLE_DEFAULT_PERMISSIONS.MANAGER;
+}
+
 export async function adminListStaff(_req, res, next) {
   try {
     const staff = await prisma.adminUser.findMany({
@@ -255,6 +285,7 @@ export async function adminListStaff(_req, res, next) {
         username: true,
         email: true,
         role: true,
+        permissions: true,
         isActive: true,
         lastLoginAt: true,
         createdAt: true,
@@ -270,7 +301,7 @@ export async function adminListStaff(_req, res, next) {
 export async function adminUpdateStaff(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const { username, email, role, isActive, password } = req.body;
+    const { username, email, role, isActive, password, permissions } = req.body;
 
     const existing = await prisma.adminUser.findUnique({ where: { id } });
     if (!existing) throw new AppError('Staff admin not found', 404);
@@ -282,7 +313,7 @@ export async function adminUpdateStaff(req, res, next) {
     const adminRole = ['SUPER_ADMIN', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE'].includes(role)
       ? role
       : existing.role;
-    const perms = adminRole === 'SUPER_ADMIN' ? ['*'] : ['products', 'orders', 'users', 'kyc', 'support'];
+    const perms = resolveStaffPermissions(adminRole, permissions);
 
     const data = {
       ...(username ? { username: username.trim() } : {}),
@@ -299,7 +330,7 @@ export async function adminUpdateStaff(req, res, next) {
     const updated = await prisma.adminUser.update({
       where: { id },
       data,
-      select: { id: true, username: true, email: true, role: true, isActive: true, lastLoginAt: true },
+      select: { id: true, username: true, email: true, role: true, permissions: true, isActive: true, lastLoginAt: true },
     });
 
     await logAdminAction(req.admin.id, 'ADMIN_STAFF_UPDATE', `Updated staff ${updated.username} (${updated.role})`, req.ip);
@@ -318,8 +349,11 @@ export async function adminDeleteStaff(req, res, next) {
     const existing = await prisma.adminUser.findUnique({ where: { id } });
     if (!existing) throw new AppError('Staff admin not found', 404);
 
-    await prisma.adminUser.delete({ where: { id } });
-    await logAdminAction(req.admin.id, 'ADMIN_STAFF_DELETE', `Deleted staff ${existing.username}`, req.ip);
+    await prisma.$transaction([
+      prisma.adminLog.deleteMany({ where: { adminId: id } }),
+      prisma.adminUser.delete({ where: { id } }),
+    ]);
+    await logAdminAction(req.admin.id, 'ADMIN_STAFF_DELETE', `Deleted staff ${existing.username} (${existing.role})`, req.ip);
     res.json({ message: `Deleted staff admin ${existing.username}` });
   } catch (err) {
     next(err);
@@ -354,7 +388,7 @@ export async function adminChangePassword(req, res, next) {
 
 export async function adminRegister(req, res, next) {
   try {
-    const { username, email, password, role } = req.body;
+    const { username, email, password, role, permissions } = req.body;
     if (!username || !email || !password || password.length < 6) {
       throw new AppError('Username, valid email, and password (min 6 chars) are required', 400);
     }
@@ -375,7 +409,7 @@ export async function adminRegister(req, res, next) {
     const adminRole = ['SUPER_ADMIN', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE'].includes(role)
       ? role
       : 'MANAGER';
-    const perms = adminRole === 'SUPER_ADMIN' ? ['*'] : ['products', 'orders', 'users', 'kyc', 'support'];
+    const perms = resolveStaffPermissions(adminRole, permissions);
 
     const admin = await prisma.adminUser.create({
       data: {
@@ -962,14 +996,46 @@ export async function adminUpdateSettings(req, res, next) {
   }
 }
 
-export async function adminGetLogs(_req, res, next) {
+export async function adminGetLogs(req, res, next) {
   try {
-    const logs = await prisma.adminLog.findMany({
-      include: { admin: { select: { username: true, role: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-    res.json({ logs });
+    const roleFilter = String(req.query?.role || '').trim().toUpperCase();
+    const adminIdFilter = req.query?.adminId ? Number(req.query.adminId) : null;
+    const todayOnly = req.query?.today === 'true';
+
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const where = {
+      ...(adminIdFilter ? { adminId: adminIdFilter } : {}),
+      ...(todayOnly ? { createdAt: { gte: startOfToday } } : {}),
+      ...(roleFilter && ['SUPER_ADMIN', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE'].includes(roleFilter)
+        ? { admin: { role: roleFilter } }
+        : {}),
+    };
+
+    const [logs, todayLogs] = await Promise.all([
+      prisma.adminLog.findMany({
+        where,
+        include: { admin: { select: { id: true, username: true, email: true, role: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+      }),
+      prisma.adminLog.findMany({
+        where: { createdAt: { gte: startOfToday } },
+        include: { admin: { select: { id: true, username: true, role: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const roleCounts = { SUPER_ADMIN: 0, MANAGER: 0, SUPPORT_STAFF: 0, FINANCE: 0 };
+    for (const l of todayLogs) {
+      const r = l.admin?.role;
+      if (r && Object.prototype.hasOwnProperty.call(roleCounts, r)) {
+        roleCounts[r] += 1;
+      }
+    }
+
+    res.json({ logs, todaySummary: { totalToday: todayLogs.length, roleCounts } });
   } catch (err) {
     next(err);
   }

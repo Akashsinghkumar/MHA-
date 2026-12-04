@@ -2,6 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch, getAdminUser, setAdminUser } from '../api.js';
 
+const PERMISSION_OPTIONS = [
+  ['products', 'Products'],
+  ['categories', 'Categories'],
+  ['orders', 'Orders'],
+  ['users', 'Members / Users'],
+  ['kyc', 'KYC Approval'],
+  ['offers', 'Offers'],
+  ['gallery', 'Gallery'],
+  ['support', 'Support'],
+  ['finance', 'Payouts & Closing'],
+  ['settings', 'Store Settings'],
+  ['logs', 'Activity Logs'],
+];
+
+const ROLE_DEFAULT_PERMS = {
+  SUPER_ADMIN: ['*'],
+  MANAGER: ['products', 'categories', 'orders', 'users', 'kyc', 'offers', 'gallery', 'support', 'logs'],
+  SUPPORT_STAFF: ['orders', 'users', 'kyc', 'support'],
+  FINANCE: ['orders', 'users', 'kyc', 'finance', 'logs'],
+};
+
 export default function SettingsPage() {
   const [searchParams] = useSearchParams();
   const isDefaultSetup = searchParams.get('setup') === '1';
@@ -17,6 +38,10 @@ export default function SettingsPage() {
 
   const [settings, setSettings] = useState({});
   const [logs, setLogs] = useState([]);
+  const [todaySummary, setTodaySummary] = useState({ totalToday: 0, roleCounts: {} });
+  const [logRoleFilter, setLogRoleFilter] = useState('ALL');
+  const [logAdminFilter, setLogAdminFilter] = useState('');
+  const [logTodayOnly, setLogTodayOnly] = useState(true);
   const [msg, setMsg] = useState('');
   const [loadErr, setLoadErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -28,6 +53,7 @@ export default function SettingsPage() {
     email: '',
     role: 'MANAGER',
     password: '',
+    permissions: ROLE_DEFAULT_PERMS.MANAGER,
   });
   const [staffMsg, setStaffMsg] = useState('');
   const [staffErr, setStaffErr] = useState('');
@@ -36,15 +62,24 @@ export default function SettingsPage() {
   const [pwMsg, setPwMsg] = useState('');
   const [pwErr, setPwErr] = useState('');
 
-  async function load() {
+  async function load(roleOverride = logRoleFilter, adminOverride = logAdminFilter, todayOverride = logTodayOnly) {
     setLoadErr('');
     setLoading(true);
     try {
-      const reqs = [apiFetch('/admin/settings'), apiFetch('/admin/logs')];
+      const qs = new URLSearchParams();
+      if (roleOverride && roleOverride !== 'ALL') qs.set('role', roleOverride);
+      if (adminOverride) qs.set('adminId', adminOverride);
+      if (todayOverride) qs.set('today', 'true');
+
+      const reqs = [
+        apiFetch('/admin/settings'),
+        apiFetch(`/admin/logs${qs.toString() ? `?${qs.toString()}` : ''}`),
+      ];
       if (isSuperAdmin) reqs.push(apiFetch('/admin/staff'));
       const [sRes, lRes, stRes] = await Promise.all(reqs);
       setSettings(sRes.settings || {});
       setLogs(lRes.logs || []);
+      if (lRes.todaySummary) setTodaySummary(lRes.todaySummary);
       if (stRes?.staff) setStaffList(stRes.staff);
     } catch (err) {
       setLoadErr(err.message || 'Could not load settings from server.');
@@ -89,7 +124,7 @@ export default function SettingsPage() {
         body: JSON.stringify(staffForm),
       });
       setStaffMsg(`Staff account created: ${res.admin.username} (${res.admin.role})`);
-      setStaffForm({ username: '', email: '', role: 'MANAGER', password: '' });
+      setStaffForm({ username: '', email: '', role: 'MANAGER', password: '', permissions: ROLE_DEFAULT_PERMS.MANAGER });
       load();
     } catch (err) {
       setStaffErr(err.message);
@@ -107,6 +142,7 @@ export default function SettingsPage() {
         email: editingStaff.email,
         role: editingStaff.role,
         isActive: editingStaff.isActive,
+        permissions: editingStaff.permissions,
         ...(editingStaff.password ? { password: editingStaff.password } : {}),
       };
       const res = await apiFetch(`/admin/staff/${editingStaff.id}`, {
@@ -243,7 +279,17 @@ export default function SettingsPage() {
                 />
               </label>
               <label>Role
-                <select value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
+                <select
+                  value={staffForm.role}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setStaffForm({
+                      ...staffForm,
+                      role: nextRole,
+                      permissions: ROLE_DEFAULT_PERMS[nextRole] || ROLE_DEFAULT_PERMS.MANAGER,
+                    });
+                  }}
+                >
                   <option value="MANAGER">Manager</option>
                   <option value="SUPPORT_STAFF">Support Staff</option>
                   <option value="FINANCE">Finance</option>
@@ -261,6 +307,36 @@ export default function SettingsPage() {
                 />
               </label>
             </div>
+            {staffForm.role !== 'SUPER_ADMIN' && (
+              <div style={{ marginTop: '12px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
+                  Module Permissions for {staffForm.role}:
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                  {PERMISSION_OPTIONS.map(([key, label]) => {
+                    const checked = (staffForm.permissions || []).includes(key);
+                    return (
+                      <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const cur = staffForm.permissions || [];
+                            setStaffForm({
+                              ...staffForm,
+                              permissions: e.target.checked
+                                ? [...new Set([...cur, key])]
+                                : cur.filter((p) => p !== key),
+                            });
+                          }}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <button className="btn" style={{ marginTop: '12px' }} type="submit">Create Staff Account</button>
             {staffMsg && <p style={{ color: 'var(--teal)', fontWeight: 700, marginTop: '10px' }}>{staffMsg}</p>}
             {staffErr && <p className="err">{staffErr}</p>}
@@ -277,7 +353,17 @@ export default function SettingsPage() {
                   <input type="email" required value={editingStaff.email} onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })} />
                 </label>
                 <label>Role
-                  <select value={editingStaff.role} onChange={(e) => setEditingStaff({ ...editingStaff, role: e.target.value })}>
+                  <select
+                    value={editingStaff.role}
+                    onChange={(e) => {
+                      const nextRole = e.target.value;
+                      setEditingStaff({
+                        ...editingStaff,
+                        role: nextRole,
+                        permissions: ROLE_DEFAULT_PERMS[nextRole] || editingStaff.permissions || [],
+                      });
+                    }}
+                  >
                     <option value="MANAGER">Manager</option>
                     <option value="SUPPORT_STAFF">Support Staff</option>
                     <option value="FINANCE">Finance</option>
@@ -294,6 +380,36 @@ export default function SettingsPage() {
                   <input type="password" minLength={6} value={editingStaff.password || ''} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} placeholder="Leave blank to keep unchanged" />
                 </label>
               </div>
+              {editingStaff.role !== 'SUPER_ADMIN' && (
+                <div style={{ marginTop: '12px' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
+                    Manage Access Permissions:
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                    {PERMISSION_OPTIONS.map(([key, label]) => {
+                      const checked = (editingStaff.permissions || []).includes(key);
+                      return (
+                        <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const cur = editingStaff.permissions || [];
+                              setEditingStaff({
+                                ...editingStaff,
+                                permissions: e.target.checked
+                                  ? [...new Set([...cur, key])]
+                                  : cur.filter((p) => p !== key),
+                              });
+                            }}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                 <button className="btn teal" type="submit">Save Changes</button>
                 <button className="btn ghost" type="button" onClick={() => setEditingStaff(null)}>Cancel</button>
@@ -304,17 +420,39 @@ export default function SettingsPage() {
           <h3>Manage Admin Access Accounts ({staffList.length})</h3>
           <div className="table-wrap" style={{ marginBottom: '18px' }}>
             <table>
-              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
               <tbody>
                 {staffList.map((s) => (
                   <tr key={s.id}>
                     <td><b>{s.username}</b>{s.id === currentAdmin?.id ? ' (You)' : ''}</td>
                     <td>{s.email}</td>
                     <td><span className="badge">{s.role}</span></td>
+                    <td style={{ maxWidth: '240px', fontSize: '12px', color: '#475569' }}>
+                      {s.role === 'SUPER_ADMIN' || (s.permissions || []).includes('*')
+                        ? 'All Access (*)'
+                        : (s.permissions || []).join(', ') || 'None'}
+                    </td>
                     <td>{s.isActive ? 'Active' : 'Disabled'}</td>
                     <td>{s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}</td>
-                    <td style={{ display: 'flex', gap: '6px' }}>
-                      <button type="button" className="btn sm teal" onClick={() => setEditingStaff({ ...s, password: '' })}>Edit</button>
+                    <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn sm teal"
+                        onClick={() => setEditingStaff({ ...s, permissions: Array.isArray(s.permissions) ? s.permissions : [], password: '' })}
+                      >
+                        Edit / Manage
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => {
+                          setLogRoleFilter(s.role);
+                          setLogAdminFilter(String(s.id));
+                          load(s.role, String(s.id), logTodayOnly);
+                        }}
+                      >
+                        Activity
+                      </button>
                       {s.id !== currentAdmin?.id && (
                         <button type="button" className="btn sm danger" onClick={() => deleteStaff(s)}>Delete</button>
                       )}
@@ -365,19 +503,105 @@ export default function SettingsPage() {
         {pwErr && <p className="err">{pwErr}</p>}
       </form>
 
-      <h3>Recent Admin Logs</h3>
+      <h3>Staff &amp; Role Activity Monitor ({logTodayOnly ? 'Today' : 'All Recent'} — {logs.length} actions)</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+        {[
+          ['MANAGER', 'Manager Today'],
+          ['SUPPORT_STAFF', 'Support Staff Today'],
+          ['FINANCE', 'Finance Today'],
+          ['SUPER_ADMIN', 'Super Admin Today'],
+        ].map(([roleKey, roleTitle]) => {
+          const active = logRoleFilter === roleKey;
+          return (
+            <button
+              key={roleKey}
+              type="button"
+              className="card-box"
+              onClick={() => {
+                const nextRole = active ? 'ALL' : roleKey;
+                setLogRoleFilter(nextRole);
+                setLogAdminFilter('');
+                load(nextRole, '', logTodayOnly);
+              }}
+              style={{
+                textAlign: 'left',
+                cursor: 'pointer',
+                borderColor: active ? 'var(--teal)' : undefined,
+                background: active ? '#f0fdf4' : undefined,
+                padding: '12px',
+              }}
+            >
+              <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 700 }}>{roleTitle}</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                {todaySummary?.roleCounts?.[roleKey] ?? 0}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+        {['ALL', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE', 'SUPER_ADMIN'].map((r) => (
+          <button
+            key={r}
+            type="button"
+            className={`btn sm ${logRoleFilter === r ? 'teal' : 'ghost'}`}
+            onClick={() => {
+              setLogRoleFilter(r);
+              setLogAdminFilter('');
+              load(r, '', logTodayOnly);
+            }}
+          >
+            {r === 'ALL' ? 'All 4 Roles' : r}
+          </button>
+        ))}
+
+        {isSuperAdmin && staffList.length > 0 && (
+          <select
+            value={logAdminFilter}
+            onChange={(e) => {
+              const nextAdmin = e.target.value;
+              setLogAdminFilter(nextAdmin);
+              load(logRoleFilter, nextAdmin, logTodayOnly);
+            }}
+            style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          >
+            <option value="">All Staff Members</option>
+            {staffList.map((s) => (
+              <option key={s.id} value={String(s.id)}>{s.username} ({s.role})</option>
+            ))}
+          </select>
+        )}
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, marginLeft: 'auto', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={logTodayOnly}
+            onChange={(e) => {
+              const nextToday = e.target.checked;
+              setLogTodayOnly(nextToday);
+              load(logRoleFilter, logAdminFilter, nextToday);
+            }}
+          />
+          <span>Today Only</span>
+        </label>
+      </div>
+
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead>
+          <thead><tr><th>Time</th><th>Staff</th><th>Role</th><th>Action</th><th>Details</th></tr></thead>
           <tbody>
-            {logs.map((l) => (
+            {logs.length ? logs.map((l) => (
               <tr key={l.id}>
                 <td>{new Date(l.createdAt).toLocaleString()}</td>
-                <td>{l.admin?.username}</td>
+                <td><b>{l.admin?.username || '—'}</b></td>
+                <td><span className="badge">{l.admin?.role || '—'}</span></td>
                 <td><b>{l.action}</b></td>
                 <td>{l.details || ''}</td>
               </tr>
-            ))}
+            )) : (
+              <tr><td colSpan={5} style={{ textAlign: 'center', color: '#64748b' }}>No activity recorded for this filter.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
