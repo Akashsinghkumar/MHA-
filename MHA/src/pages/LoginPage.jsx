@@ -450,16 +450,18 @@ export default function LoginPage() {
               </div>
 
               <div className="auth-referral-box">
-                <div className="auth-referral-head">
-                  <span>🎁 Referral Code</span>
-                  <small>Optional</small>
+                <div className="auth-referral-row">
+                  <div className="auth-referral-head">
+                    <span>🎁 Referral</span>
+                    <small>Optional</small>
+                  </div>
+                  <input
+                    className="auth-pill-input auth-referral-input"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="Enter referral code"
+                  />
                 </div>
-                <input
-                  className="auth-pill-input"
-                  value={referralCode}
-                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                  placeholder="Enter referral code"
-                />
                 {referralStatus?.valid && (
                   <span className="auth-ref-ok">✓ Connected to {referralStatus.referrerName} ({referralStatus.referralCode})</span>
                 )}
