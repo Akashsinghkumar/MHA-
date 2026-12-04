@@ -546,14 +546,21 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
 .auth-pass-wrap .auth-pill-input {
   padding-right: 42px;
 }
+.auth-pill-input::-ms-reveal,
+.auth-pill-input::-ms-clear {
+  display: none;
+}
 .auth-eye-btn {
   position: absolute;
   right: 12px;
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 16px;
-  opacity: 0.65;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  padding: 4px;
 }
 .auth-referral-box {
   background: #f8fafc;

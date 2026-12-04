@@ -4,10 +4,48 @@ import { apiFetch, setToken } from '../api.js';
 import { siteImg, useStore } from '../context/StoreContext.jsx';
 import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 
+const GmailIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M22 6.5V18a2 2 0 0 1-2 2h-2V10.5L12 15 6 10.5V20H4a2 2 0 0 1-2-2V6.5A2.5 2.5 0 0 1 6 4.5L12 9l6-4.5a2.5 2.5 0 0 1 4 2Z" />
+    <path fill="#EA4335" d="M6 10.5V20H4a2 2 0 0 1-2-2V6.5A2.5 2.5 0 0 1 6 4.5L12 9v6L6 10.5Z" />
+    <path fill="#FBBC05" d="M18 10.5V20h2a2 2 0 0 0 2-2V6.5a2.5 2.5 0 0 0-4-2L12 9v6l6-4.5Z" />
+    <path fill="#34A853" d="M18 10.5V20h2a2 2 0 0 0 2-2V8.2l-4 2.3Z" />
+  </svg>
+);
+
+const SmsIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f62fe" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+    <line x1="12" y1="18" x2="12.01" y2="18" />
+  </svg>
+);
+
+const WhatsAppIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#25D366" d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.75 4.88-1.28A10 10 0 1 0 12 2Z" />
+    <path fill="#FFFFFF" d="M16.9 14.3c-.26-.13-1.56-.77-1.8-.86-.24-.09-.42-.13-.6.13-.17.26-.69.86-.85 1.04-.15.17-.31.2-.57.07-.26-.13-1.12-.41-2.13-1.32-.79-.7-1.32-1.57-1.47-1.83-.15-.26-.02-.4.11-.53.12-.12.26-.31.4-.46.13-.15.17-.26.26-.44.09-.17.04-.33-.02-.46-.07-.13-.6-1.45-.82-1.99-.22-.52-.44-.45-.6-.46h-.51c-.17 0-.46.07-.7.33-.24.26-.92.9-.92 2.19s.94 2.54 1.07 2.71c.13.18 1.85 2.83 4.49 3.97.63.27 1.12.43 1.5.55.63.2 1.2.17 1.66.1.51-.08 1.56-.64 1.78-1.25.22-.62.22-1.14.15-1.25-.06-.11-.24-.17-.5-.3Z" />
+  </svg>
+);
+
+const EyeIcon = ({ open }) =>
+  open ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94" />
+      <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+
 const VERIFY_METHODS = [
-  { id: 'email', label: 'Email', icon: '✉️' },
-  { id: 'phone', label: 'SMS', icon: '📱' },
-  { id: 'whatsapp', label: 'WhatsApp', icon: '💬' },
+  { id: 'email', label: 'Gmail', icon: <GmailIcon /> },
+  { id: 'phone', label: 'SMS', icon: <SmsIcon /> },
+  { id: 'whatsapp', label: 'WhatsApp', icon: <WhatsAppIcon /> },
 ];
 
 function cleanPhoneInput(val) {
@@ -857,7 +895,7 @@ export default function LoginPage() {
                         onClick={() => setShowPass((v) => !v)}
                         aria-label={showPass ? 'Hide password' : 'Show password'}
                       >
-                        {showPass ? '🙈' : '👁️'}
+                        <EyeIcon open={showPass} />
                       </button>
                     </div>
                   </label>

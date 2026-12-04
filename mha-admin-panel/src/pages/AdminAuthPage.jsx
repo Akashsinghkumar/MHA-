@@ -3,10 +3,26 @@ import { useNavigate } from 'react-router-dom';
 import { apiFetch, setAdminToken, setAdminUser } from '../api.js';
 import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 
+const EyeIcon = ({ open }) =>
+  open ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94" />
+      <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+
 export default function AdminAuthPage({ onAuth }) {
   const [mode, setMode] = useState('login'); // 'login' | 'forgot'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [otp, setOtp] = useState('');
   const [requiresOtp, setRequiresOtp] = useState(false);
 
@@ -171,15 +187,25 @@ export default function AdminAuthPage({ onAuth }) {
 
               <label>
                 Password
-                <input
-                  className="admin-pill-input"
-                  type="password"
-                  value={password}
-                  disabled={requiresOtp}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="••••••••"
-                />
+                <div className="admin-pass-wrap">
+                  <input
+                    className="admin-pill-input"
+                    type={showPass ? 'text' : 'password'}
+                    value={password}
+                    disabled={requiresOtp}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    className="admin-eye-btn"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                  >
+                    <EyeIcon open={showPass} />
+                  </button>
+                </div>
               </label>
 
               {!requiresOtp && (

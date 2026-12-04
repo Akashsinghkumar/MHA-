@@ -484,6 +484,30 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   border-color: #064896;
   background: #ffffff;
 }
+.admin-pill-input::-ms-reveal,
+.admin-pill-input::-ms-clear {
+  display: none;
+}
+.admin-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.admin-pass-wrap .admin-pill-input {
+  padding-right: 42px;
+}
+.admin-eye-btn {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  padding: 4px;
+}
 .admin-invite-box {
   background: #eff6ff;
   border: 1px solid #dbeafe;
