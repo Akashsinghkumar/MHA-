@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch, setToken } from '../api.js';
 import { siteImg, useStore } from '../context/StoreContext.jsx';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 
 const VERIFY_METHODS = [
   { id: 'email', label: 'Email', icon: '✉️' },
@@ -52,9 +53,72 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pendingGoogleToken, setPendingGoogleToken] = useState('');
+  const [pendingGoogleProfile, setPendingGoogleProfile] = useState(null);
+  const [googlePhone, setGooglePhone] = useState('');
 
   const { setUser, toast } = useStore();
   const navigate = useNavigate();
+
+  const handleGoogleToken = useCallback(async (idToken) => {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      const cleanPhone = cleanPhoneInput(phone || googlePhone);
+      const res = await apiFetch('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({
+          idToken,
+          ...(cleanPhone.length === 10 ? { phone: cleanPhone } : {}),
+          ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
+        }),
+      });
+      if (res.needsPhone) {
+        setPendingGoogleToken(idToken);
+        setPendingGoogleProfile(res.googleProfile);
+        setInfo(`Verified Gmail: ${res.googleProfile.email}. Enter your 10-digit mobile number to complete registration.`);
+        return;
+      }
+      setToken(res.token);
+      setUser(res.user);
+      toast(`Welcome, ${res.user.name}!`);
+      navigate('/member');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [phone, googlePhone, referralCode, setUser, toast, navigate]);
+
+  async function completeGoogleSignup(e) {
+    e.preventDefault();
+    const clean = cleanPhoneInput(googlePhone);
+    if (!/^\d{10}$/.test(clean)) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await apiFetch('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({
+          idToken: pendingGoogleToken,
+          phone: clean,
+          ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
+        }),
+      });
+      setToken(res.token);
+      setUser(res.user);
+      toast(`Welcome, ${res.user.name}!`);
+      navigate('/member');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     const code = referralCode.trim().toUpperCase();
@@ -351,7 +415,7 @@ export default function LoginPage() {
           </div>
         </aside>
 
-        <form className="auth-split-form" onSubmit={handleSubmit}>
+        <form className="auth-split-form" onSubmit={pendingGoogleProfile ? completeGoogleSignup : handleSubmit}>
           <div className="auth-form-top">
             <button type="button" className="auth-home-link" onClick={() => navigate('/')}>
               ← Back to Store
@@ -370,7 +434,59 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {tab === 'register' ? (
+          {pendingGoogleProfile ? (
+            <>
+              <div className="auth-referral-box" style={{ marginBottom: '10px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                  Gmail Verified: {pendingGoogleProfile.email}
+                </div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                  Name: {pendingGoogleProfile.name}
+                </div>
+              </div>
+              <label>
+                10-Digit Mobile Number
+                <input
+                  className="auth-pill-input"
+                  type="tel"
+                  value={googlePhone}
+                  onChange={(e) => setGooglePhone(e.target.value)}
+                  required
+                  placeholder="+91 Mobile number"
+                />
+              </label>
+              <div className="auth-referral-box">
+                <div className="auth-referral-row">
+                  <div className="auth-referral-head">
+                    <span>🎁 Referral</span>
+                    <small>Optional</small>
+                  </div>
+                  <input
+                    className="auth-pill-input auth-referral-input"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="Enter referral code"
+                  />
+                </div>
+              </div>
+              <button className="auth-submit-btn" type="submit" disabled={loading}>
+                {loading ? 'Please wait…' : 'Complete Gmail Registration →'}
+              </button>
+              <p className="auth-switch-text">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingGoogleProfile(null);
+                    setPendingGoogleToken('');
+                    setError('');
+                    setInfo('');
+                  }}
+                >
+                  ← Cancel Google Sign-Up
+                </button>
+              </p>
+            </>
+          ) : tab === 'register' ? (
             <>
               <div className="auth-row-2">
                 <label>
@@ -550,6 +666,19 @@ export default function LoginPage() {
               <button className="auth-submit-btn" type="submit" disabled={loading}>
                 {loading ? 'Please wait…' : otpVerified ? 'Create Account →' : otpSent ? 'Verify OTP above to Continue' : 'Send OTP & Create Account →'}
               </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '10px 0' }}>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Or Register via Gmail</span>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              </div>
+
+              <GoogleAuthButton
+                text="signup_with"
+                fallbackLabel="Register via Google / Gmail"
+                onToken={handleGoogleToken}
+                onError={(msg) => setError(msg)}
+              />
 
               <p className="auth-switch-text">
                 Already have an account?{' '}
@@ -766,6 +895,19 @@ export default function LoginPage() {
                     ? `Send ${loginChannel === 'email' ? 'Email' : loginChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'} OTP →`
                     : 'Sign In →'}
               </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '10px 0' }}>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Or Login With</span>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              </div>
+
+              <GoogleAuthButton
+                text="continue_with"
+                fallbackLabel="Continue with Google"
+                onToken={handleGoogleToken}
+                onError={(msg) => setError(msg)}
+              />
 
               <p className="auth-switch-text">
                 New to MHA?{' '}

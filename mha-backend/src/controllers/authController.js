@@ -1,9 +1,11 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/db.js';
 import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { createAndSendOtp, hasRecentVerifiedOtp, verifyOtpCode } from '../services/otpService.js';
+import { verifyGoogleIdToken } from '../services/googleAuthService.js';
 
 function signUserToken(userId) {
   return jwt.sign({ userId }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
@@ -224,6 +226,112 @@ export async function register(req, res, next) {
 
     const token = signUserToken(user.id);
     res.status(201).json({ user, token });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function getGoogleConfig(req, res) {
+  res.json({ clientId: env.googleClientId || '' });
+}
+
+export async function googleAuth(req, res, next) {
+  try {
+    const { idToken, phone, referralCode } = req.body;
+    const profile = await verifyGoogleIdToken(idToken);
+
+    let user = await prisma.user.findUnique({
+      where: { email: profile.email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        referralCode: true,
+        referredById: true,
+        referredBy: { select: { id: true, name: true, referralCode: true } },
+        kycStatus: true,
+        emailVerified: true,
+        phoneVerified: true,
+        isBlocked: true,
+        createdAt: true,
+      },
+    });
+
+    if (user) {
+      if (user.isBlocked) {
+        throw new AppError('Account suspended. Contact support.', 403);
+      }
+      if (!user.emailVerified) {
+        await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+        user = { ...user, emailVerified: true };
+      }
+      const token = signUserToken(user.id);
+      const { isBlocked: _b, ...safeUser } = user;
+      return res.json({ user: safeUser, token });
+    }
+
+    const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (!cleanPhone) {
+      return res.json({
+        needsPhone: true,
+        googleProfile: { email: profile.email, name: profile.name, picture: profile.picture },
+      });
+    }
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      throw new AppError('Enter a valid 10-digit mobile number', 400);
+    }
+
+    const phoneOwner = await prisma.user.findUnique({
+      where: { phone: cleanPhone },
+      select: { id: true },
+    });
+    if (phoneOwner) {
+      throw new AppError('This mobile number is already registered with another account', 409);
+    }
+
+    let referredById = null;
+    if (referralCode && referralCode.trim()) {
+      const referrer = await prisma.user.findUnique({
+        where: { referralCode: referralCode.trim().toUpperCase() },
+        select: { id: true },
+      });
+      if (!referrer) {
+        throw new AppError('Invalid referral code. Leave blank if you do not have one.', 400);
+      }
+      referredById = referrer.id;
+    }
+
+    const randomSecret = crypto.randomBytes(24).toString('hex');
+    const passwordHash = await bcrypt.hash(randomSecret, 12);
+    const created = await prisma.user.create({
+      data: {
+        name: profile.name,
+        phone: cleanPhone,
+        email: profile.email,
+        passwordHash,
+        emailVerified: true,
+        phoneVerified: false,
+        referralCode: makeReferralCode(cleanPhone),
+        referredById,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        referralCode: true,
+        referredById: true,
+        referredBy: { select: { id: true, name: true, referralCode: true } },
+        kycStatus: true,
+        emailVerified: true,
+        phoneVerified: true,
+        createdAt: true,
+      },
+    });
+
+    const token = signUserToken(created.id);
+    res.status(201).json({ user: created, token });
   } catch (err) {
     next(err);
   }

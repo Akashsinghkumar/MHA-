@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
   adminLogin,
+  adminGoogleLogin,
   adminSendResetOtp,
   adminResetPassword,
   adminRegister,
@@ -62,6 +63,7 @@ const adminLoginLimiter = rateLimit({
 });
 
 router.post('/login', adminLoginLimiter, adminLogin);
+router.post('/google-login', adminLoginLimiter, adminGoogleLogin);
 router.post('/forgot-password/send-otp', adminLoginLimiter, adminSendResetOtp);
 router.post('/forgot-password/reset', adminLoginLimiter, adminResetPassword);
 

@@ -16,6 +16,7 @@ const env = {
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   storageProvider: process.env.STORAGE_PROVIDER || 'local',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
 };
 
 export default env;

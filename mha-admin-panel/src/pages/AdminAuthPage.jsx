@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, setAdminToken, setAdminUser } from '../api.js';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 
 export default function AdminAuthPage({ onAuth }) {
   const [mode, setMode] = useState('login'); // 'login' | 'forgot'
@@ -18,6 +19,26 @@ export default function AdminAuthPage({ onAuth }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  const handleGoogleAdminLogin = useCallback(async (idToken) => {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      const data = await apiFetch('/admin/google-login', {
+        method: 'POST',
+        body: JSON.stringify({ idToken }),
+      });
+      setAdminToken(data.token);
+      setAdminUser(data.admin);
+      if (onAuth) onAuth(data.admin);
+      navigate(data.admin?.mustChangePassword ? '/settings?setup=1' : '/dashboard');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [onAuth, navigate]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -217,6 +238,19 @@ export default function AdminAuthPage({ onAuth }) {
               <button className="admin-submit-btn" type="submit" disabled={loading}>
                 {loading ? 'Please wait…' : requiresOtp ? 'Verify OTP & Sign In →' : 'Sign In to Dashboard →'}
               </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '10px 0' }}>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Or Sign In With</span>
+                <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              </div>
+
+              <GoogleAuthButton
+                text="continue_with"
+                fallbackLabel="Sign in with Admin Gmail"
+                onToken={handleGoogleAdminLogin}
+                onError={(msg) => setError(msg)}
+              />
             </>
           ) : (
             <>
