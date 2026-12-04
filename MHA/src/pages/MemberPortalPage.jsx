@@ -17,6 +17,11 @@ export default function MemberPortalPage({ section = 'member' }) {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [units, setUnits] = useState(null);
+  const [referralTree, setReferralTree] = useState(null);
+  const [commissions, setCommissions] = useState([]);
+  const [profitShare, setProfitShare] = useState([]);
+  const [sponsorBenefits, setSponsorBenefits] = useState([]);
+  const [salaryFunds, setSalaryFunds] = useState(null);
   const [ledger, setLedger] = useState(null);
   const [payouts, setPayouts] = useState([]);
   const [payoutAmt, setPayoutAmt] = useState(1000);
@@ -29,17 +34,40 @@ export default function MemberPortalPage({ section = 'member' }) {
   async function loadMember() {
     if (!getToken()) return;
     try {
-      const [oRes, uRes, lRes, pRes] = await Promise.all([
+      const [oRes, uRes, rRes, cRes, psRes, sbRes, sfRes, lRes, pRes] = await Promise.all([
         apiFetch('/orders'),
         apiFetch('/member/units'),
+        apiFetch('/member/referral-tree'),
+        apiFetch('/member/commissions'),
+        apiFetch('/member/profit-share'),
+        apiFetch('/member/sponsor-benefits'),
+        apiFetch('/member/salary-funds'),
         apiFetch('/member/ledger'),
         apiFetch('/member/payouts'),
       ]);
       setOrders(oRes.orders || []);
       setUnits(uRes);
+      setReferralTree(rRes);
+      setCommissions(cRes.commissions || []);
+      setProfitShare(psRes.history || []);
+      setSponsorBenefits(sbRes.benefits || []);
+      setSalaryFunds(sfRes);
       setLedger(lRes);
       setPayouts(pRes.payouts || []);
     } catch {}
+  }
+
+  async function claimRewardTier(tierLabel, rewardName, action = 'Claimed') {
+    try {
+      await apiFetch('/member/rewards/claim', {
+        method: 'POST',
+        body: JSON.stringify({ tierLabel, rewardName, action }),
+      });
+      toast(`${rewardName} (${action}) submitted`);
+      loadMember();
+    } catch (err) {
+      toast(err.message);
+    }
   }
 
   useEffect(() => { loadMember(); }, [user]);
@@ -137,112 +165,362 @@ export default function MemberPortalPage({ section = 'member' }) {
                   <div>Wallet Balance<strong>{inr(ledger?.walletBalance ?? 0)}</strong></div>
                 </div>
 
-                <h3>My Purchases ({orders.length})</h3>
-                {orders.length ? (
-                  <div className="tw">
-                    <table>
-                      <thead><tr><th>Order</th><th>Amount</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
-                      <tbody>
-                        {orders.map((o) => (
-                          <tr key={o.id}>
-                            <td>{o.orderNumber}</td>
-                            <td>{inr(o.total)}</td>
-                            <td>{o.paymentMethod} ({o.paymentStatus})</td>
-                            <td>{o.status}</td>
-                            <td>
-                              {['Processing', 'Pending', 'Confirmed'].includes(o.status) && (
-                                <button
-                                  type="button"
-                                  className="mb o"
-                                  onClick={async () => {
-                                    if (!confirm(`Cancel order ${o.orderNumber}?`)) return;
-                                    try {
-                                      await apiFetch(`/orders/${o.id}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled by customer' }) });
-                                      toast('Order cancelled');
-                                      loadMember();
-                                    } catch (err) { toast(err.message); }
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              )}
-                              {o.status === 'Delivered' && (
-                                <button
-                                  type="button"
-                                  className="mb o"
-                                  onClick={async () => {
-                                    const reason = prompt('Enter reason for return / refund:');
-                                    if (!reason || reason.trim().length < 5) return;
-                                    try {
-                                      await apiFetch(`/orders/${o.id}/return`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
-                                      toast('Return request submitted');
-                                      loadMember();
-                                    } catch (err) { toast(err.message); }
-                                  }}
-                                >
-                                  Return / Refund
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {section === 'member' && (
+                  <>
+                    <h3>My Purchases ({orders.length})</h3>
+                    {orders.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Order</th><th>Amount</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
+                          <tbody>
+                            {orders.map((o) => (
+                              <tr key={o.id}>
+                                <td>{o.orderNumber}</td>
+                                <td>{inr(o.total)}</td>
+                                <td>{o.paymentMethod} ({o.paymentStatus})</td>
+                                <td>{o.status}</td>
+                                <td>
+                                  {['Processing', 'Pending', 'Confirmed'].includes(o.status) && (
+                                    <button
+                                      type="button"
+                                      className="mb o"
+                                      onClick={async () => {
+                                        if (!confirm(`Cancel order ${o.orderNumber}?`)) return;
+                                        try {
+                                          await apiFetch(`/orders/${o.id}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled by customer' }) });
+                                          toast('Order cancelled');
+                                          loadMember();
+                                        } catch (err) { toast(err.message); }
+                                      }}
+                                    >
+                                      Cancel
+                                    </button>
+                                  )}
+                                  {o.status === 'Delivered' && (
+                                    <button
+                                      type="button"
+                                      className="mb o"
+                                      onClick={async () => {
+                                        const reason = prompt('Enter reason for return / refund:');
+                                        if (!reason || reason.trim().length < 5) return;
+                                        try {
+                                          await apiFetch(`/orders/${o.id}/return`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+                                          toast('Return request submitted');
+                                          loadMember();
+                                        } catch (err) { toast(err.message); }
+                                      }}
+                                    >
+                                      Return / Refund
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No orders placed yet.</p>}
+
+                    <div className="cb">
+                      <h3>KYC Verification</h3>
+                      <form onSubmit={submitKyc}>
+                        <label>PAN Number (10 chars)
+                          <input className="f" value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} maxLength={10} required placeholder="e.g. ABCDE1234F" />
+                        </label>
+                        <label>Aadhaar Last 4 Digits (Optional)
+                          <input className="f" value={aadhaarLast4} onChange={(e) => setAadhaarLast4(e.target.value.replace(/\D/g, '').slice(0, 4))} maxLength={4} placeholder="e.g. 1234" />
+                        </label>
+                        <label>Bank Account Number or UPI ID
+                          <input className="f" value={bankOrUpi} onChange={(e) => setBankOrUpi(e.target.value)} required placeholder="Account number or name@upi" />
+                        </label>
+                        <label>IFSC Code (for Bank Account)
+                          <input className="f" value={ifscCode} onChange={(e) => setIfscCode(e.target.value.toUpperCase())} maxLength={11} placeholder="e.g. SBIN0001234" />
+                        </label>
+                        <label>Upload PAN / ID Proof (JPG, PNG, PDF)
+                          <input className="f" name="document" type="file" accept="image/*,.pdf" required />
+                        </label>
+                        <label>Upload Cancelled Cheque / Passbook (Optional)
+                          <input className="f" name="bankProof" type="file" accept="image/*,.pdf" />
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0' }}>
+                          <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ width: '16px', height: '16px' }} />
+                          <span>I confirm these documents are genuine and belong to me for KYC &amp; payout verification.</span>
+                        </label>
+                        <button className="mb" type="submit">Submit KYC</button>
+                      </form>
+                    </div>
+                  </>
+                )}
+
+                {section === 'units' && (
+                  <>
+                    <div className="kp">
+                      <div>Total Purchase<strong>{inr(units?.totalPurchase ?? 0)}</strong></div>
+                      <div>Completed Units<strong>{units?.completedUnits ?? 0}</strong></div>
+                      <div>Carry Forward<strong>{inr(units?.carryForward ?? 0)}</strong></div>
+                    </div>
+
+                    <h3>Completed Units ({units?.units?.length ?? 0})</h3>
+                    {units?.units?.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Unit #</th><th>Threshold</th><th>Status</th><th>Completed On</th></tr></thead>
+                          <tbody>
+                            {units.units.map((u) => (
+                              <tr key={u.id}>
+                                <td>#{u.unitNumber}</td>
+                                <td>{inr(u.thresholdAmount || 10000)}</td>
+                                <td>{u.status || 'Active'}</td>
+                                <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>Complete ₹10,000 in qualifying purchases to unlock your first Unit.</p>}
+
+                    <h3>Profit Sharing History ({profitShare.length})</h3>
+                    {profitShare.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>Period</th><th>Pool Share</th><th>Amount</th></tr></thead>
+                          <tbody>
+                            {profitShare.map((ps) => (
+                              <tr key={ps.id}>
+                                <td>{new Date(ps.createdAt).toLocaleDateString()}</td>
+                                <td>{ps.periodLabel || ps.closingType || 'Monthly'}</td>
+                                <td>{ps.unitsCount ? `${ps.unitsCount} units` : '—'}</td>
+                                <td>{inr(ps.amount)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No profit sharing payouts credited yet.</p>}
+                  </>
+                )}
+
+                {section === 'referral' && (
+                  <>
+                    <div className="cb">
+                      <h3>Your Referral Link</h3>
+                      <p style={{ wordBreak: 'break-all' }}>
+                        Share this link with friends:{' '}
+                        <strong>{`${window.location.origin}/login?ref=${encodeURIComponent(referralTree?.referralCode || user.referralCode || '')}`}</strong>
+                      </p>
+                      <button
+                        type="button"
+                        className="mb"
+                        onClick={() => {
+                          const link = `${window.location.origin}/login?ref=${encodeURIComponent(referralTree?.referralCode || user.referralCode || '')}`;
+                          navigator.clipboard?.writeText(link);
+                          toast('Referral link copied');
+                        }}
+                      >
+                        Copy Referral Link
+                      </button>
+                    </div>
+
+                    <h3>Direct Referrals ({referralTree?.directReferrals?.length ?? 0})</h3>
+                    {referralTree?.directReferrals?.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Name</th><th>Phone</th><th>Code</th><th>Joined</th></tr></thead>
+                          <tbody>
+                            {referralTree.directReferrals.map((r) => (
+                              <tr key={r.id}>
+                                <td>{r.name}</td>
+                                <td>{r.phone}</td>
+                                <td>{r.referralCode}</td>
+                                <td>{new Date(r.createdAt).toLocaleDateString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No direct referrals yet.</p>}
+
+                    <h3>Level Summary</h3>
+                    {referralTree?.levelSummary?.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Level</th><th>Entries</th><th>Total Earned</th></tr></thead>
+                          <tbody>
+                            {referralTree.levelSummary.map((lv) => (
+                              <tr key={lv.level}>
+                                <td>Level {lv.level}</td>
+                                <td>{lv._count?.id ?? 0}</td>
+                                <td>{inr(lv._sum?.amount ?? 0)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No level commissions earned yet.</p>}
+
+                    <h3>Commission History ({commissions.length})</h3>
+                    {commissions.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>From</th><th>Level</th><th>Amount</th></tr></thead>
+                          <tbody>
+                            {commissions.map((c) => (
+                              <tr key={c.id}>
+                                <td>{new Date(c.createdAt).toLocaleDateString()}</td>
+                                <td>{c.sourceUser?.name || c.sourceUser?.referralCode || '—'}</td>
+                                <td>L{c.level}</td>
+                                <td>{inr(c.amount)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No commissions recorded yet.</p>}
+
+                    <h3>Sponsor Benefits ({sponsorBenefits.length})</h3>
+                    {sponsorBenefits.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
+                          <tbody>
+                            {sponsorBenefits.map((b) => (
+                              <tr key={b.id}>
+                                <td>{new Date(b.createdAt).toLocaleDateString()}</td>
+                                <td>{b.benefitType || b.description || 'Sponsor Benefit'}</td>
+                                <td>{inr(b.amount)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No sponsor benefits credited yet.</p>}
+                  </>
+                )}
+
+                {section === 'incomes' && (
+                  <>
+                    <h3>Salary Ranks ({salaryFunds?.salaryRanks?.length ?? 0})</h3>
+                    {salaryFunds?.salaryRanks?.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Rank</th><th>Monthly Salary</th><th>Status</th><th>Date</th></tr></thead>
+                          <tbody>
+                            {salaryFunds.salaryRanks.map((sr) => (
+                              <tr key={sr.id}>
+                                <td>{sr.rankName || sr.tierLabel || 'Rank'}</td>
+                                <td>{inr(sr.monthlyAmount || sr.amount || 0)}</td>
+                                <td>{sr.status || 'Active'}</td>
+                                <td>{new Date(sr.createdAt).toLocaleDateString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No salary ranks unlocked yet.</p>}
+
+                    <h3>Special Fund Progress</h3>
+                    {salaryFunds?.fundProgress ? (
+                      <div className="kp">
+                        <div>Travel Fund<strong>{inr(salaryFunds.fundProgress.travelFund ?? 0)}</strong></div>
+                        <div>Car Fund<strong>{inr(salaryFunds.fundProgress.carFund ?? 0)}</strong></div>
+                        <div>House Fund<strong>{inr(salaryFunds.fundProgress.houseFund ?? 0)}</strong></div>
+                      </div>
+                    ) : <p>No special fund balances accumulated yet.</p>}
+
+                    <div className="cb">
+                      <h3>Reward Claims</h3>
+                      <p>Eligible milestone rewards can be claimed directly from here.</p>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button type="button" className="mb" onClick={() => claimRewardTier('Tier 1', 'Starter Milestone Gift', 'Claimed')}>
+                          Claim Starter Milestone
+                        </button>
+                        <button type="button" className="mb o" onClick={() => claimRewardTier('Tier 2', 'Silver Achiever Bonus', 'Claimed')}>
+                          Claim Silver Bonus
+                        </button>
+                      </div>
+                    </div>
+
+                    {salaryFunds?.rewardClaims?.length > 0 && (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>Tier</th><th>Reward</th><th>Action</th></tr></thead>
+                          <tbody>
+                            {salaryFunds.rewardClaims.map((rc) => (
+                              <tr key={rc.id}>
+                                <td>{new Date(rc.createdAt).toLocaleDateString()}</td>
+                                <td>{rc.tierLabel}</td>
+                                <td>{rc.rewardName}</td>
+                                <td>{rc.action}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {section === 'ledger' && (
+                  <>
+                    <h3>Financial Ledger ({ledger?.entries?.length ?? 0})</h3>
+                    {ledger?.entries?.length ? (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead>
+                          <tbody>
+                            {ledger.entries.map((e) => (
+                              <tr key={e.id}>
+                                <td>{new Date(e.createdAt).toLocaleDateString()}</td>
+                                <td>{e.type}</td>
+                                <td>{e.category || e.description || '—'}</td>
+                                <td>{inr(e.amount)}</td>
+                                <td>{e.status}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p>No ledger transactions yet.</p>}
+                  </>
+                )}
+
+                {section === 'legal' && (
+                  <div className="cb">
+                    <h3>Legal, Compliance &amp; Technical Terms</h3>
+                    <p><strong>1. Unit &amp; Carry Forward Rule:</strong> Qualifying purchases accumulate towards ₹10,000 units. Excess amounts carry forward automatically.</p>
+                    <p><strong>2. KYC &amp; PAN Requirement:</strong> Valid PAN and Bank/UPI details are mandatory before payout approval.</p>
+                    <p><strong>3. Payout Deductions:</strong> A standard 10% administrative/TDS deduction applies on payout requests; 90% net amount is settled via NEFT/UPI.</p>
+                    <p><strong>4. Order Cancellation &amp; Reversal:</strong> Cancelled or returned orders automatically reverse associated unit progress and pending commissions.</p>
                   </div>
-                ) : <p>No orders placed yet.</p>}
+                )}
 
-                <div className="cb">
-                  <h3>KYC Verification</h3>
-                  <form onSubmit={submitKyc}>
-                    <label>PAN Number (10 chars)
-                      <input className="f" value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} maxLength={10} required placeholder="e.g. ABCDE1234F" />
-                    </label>
-                    <label>Aadhaar Last 4 Digits (Optional)
-                      <input className="f" value={aadhaarLast4} onChange={(e) => setAadhaarLast4(e.target.value.replace(/\D/g, '').slice(0, 4))} maxLength={4} placeholder="e.g. 1234" />
-                    </label>
-                    <label>Bank Account Number or UPI ID
-                      <input className="f" value={bankOrUpi} onChange={(e) => setBankOrUpi(e.target.value)} required placeholder="Account number or name@upi" />
-                    </label>
-                    <label>IFSC Code (for Bank Account)
-                      <input className="f" value={ifscCode} onChange={(e) => setIfscCode(e.target.value.toUpperCase())} maxLength={11} placeholder="e.g. SBIN0001234" />
-                    </label>
-                    <label>Upload PAN / ID Proof (JPG, PNG, PDF)
-                      <input className="f" name="document" type="file" accept="image/*,.pdf" required />
-                    </label>
-                    <label>Upload Cancelled Cheque / Passbook (Optional)
-                      <input className="f" name="bankProof" type="file" accept="image/*,.pdf" />
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0' }}>
-                      <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ width: '16px', height: '16px' }} />
-                      <span>I confirm these documents are genuine and belong to me for KYC &amp; payout verification.</span>
-                    </label>
-                    <button className="mb" type="submit">Submit KYC</button>
-                  </form>
-                </div>
+                {(section === 'member' || section === 'ledger') && (
+                  <>
+                    <div className="cb">
+                      <h3>Request Payout</h3>
+                      <label>Amount (₹)<input className="f" type="number" value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} /></label>
+                      <p>10% deduction: {inr(payoutAmt * 0.1)} | Net NEFT: {inr(payoutAmt * 0.9)}</p>
+                      <button className="mb" type="button" onClick={requestPayout}>Request payout</button>
+                    </div>
 
-                <div className="cb">
-                  <h3>Request Payout</h3>
-                  <label>Amount (₹)<input className="f" type="number" value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} /></label>
-                  <p>10% deduction: {inr(payoutAmt * 0.1)} | Net NEFT: {inr(payoutAmt * 0.9)}</p>
-                  <button className="mb" type="button" onClick={requestPayout}>Request payout</button>
-                </div>
-
-                {payouts.length > 0 && (
-                  <div className="tw">
-                    <table>
-                      <thead><tr><th>Date</th><th>Requested</th><th>Net</th><th>Status</th></tr></thead>
-                      <tbody>
-                        {payouts.map((p) => (
-                          <tr key={p.id}>
-                            <td>{new Date(p.requestedAt).toLocaleDateString()}</td>
-                            <td>{inr(p.requestedAmount)}</td>
-                            <td>{inr(p.netAmount)}</td>
-                            <td>{p.status}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                    {payouts.length > 0 && (
+                      <div className="tw">
+                        <table>
+                          <thead><tr><th>Date</th><th>Requested</th><th>Net</th><th>Status</th></tr></thead>
+                          <tbody>
+                            {payouts.map((p) => (
+                              <tr key={p.id}>
+                                <td>{new Date(p.requestedAt).toLocaleDateString()}</td>
+                                <td>{inr(p.requestedAmount)}</td>
+                                <td>{inr(p.netAmount)}</td>
+                                <td>{p.status}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}
