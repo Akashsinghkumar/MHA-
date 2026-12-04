@@ -20,7 +20,7 @@ function cleanPhoneInput(val) {
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(() => (searchParams.get('ref') ? 'register' : 'register'));
-  const [loginMode, setLoginMode] = useState('password');
+  const [loginMode, setLoginMode] = useState('otp');
   const [loginChannel, setLoginChannel] = useState('email');
 
   const [name, setName] = useState('');
@@ -655,17 +655,17 @@ export default function LoginPage() {
               <div className="auth-login-tabs">
                 <button
                   type="button"
-                  className={loginMode === 'password' ? 'active' : ''}
-                  onClick={() => { setLoginMode('password'); setError(''); setInfo(''); }}
-                >
-                  Password Login
-                </button>
-                <button
-                  type="button"
                   className={loginMode === 'otp' ? 'active' : ''}
                   onClick={() => { setLoginMode('otp'); setLoginOtpSent(false); setError(''); setInfo(''); }}
                 >
                   Login via OTP
+                </button>
+                <button
+                  type="button"
+                  className={loginMode === 'password' ? 'active' : ''}
+                  onClick={() => { setLoginMode('password'); setError(''); setInfo(''); }}
+                >
+                  Password Login
                 </button>
               </div>
 
@@ -694,7 +694,15 @@ export default function LoginPage() {
                 <input
                   className="auth-pill-input"
                   value={identifier}
-                  onChange={(e) => { setIdentifier(e.target.value); setLoginOtpSent(false); }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setIdentifier(val);
+                    setLoginOtpSent(false);
+                    if (loginMode === 'otp') {
+                      if (val.includes('@')) setLoginChannel('email');
+                      else if (/^\+?[\d\s-]{8,}$/.test(val.trim()) && loginChannel === 'email') setLoginChannel('phone');
+                    }
+                  }}
                   required
                   placeholder={loginMode === 'otp' && loginChannel !== 'email' ? '+91 Mobile number' : 'you@gmail.com or 9876543210'}
                 />
