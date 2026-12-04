@@ -36,7 +36,10 @@ export async function adminLogin(req, res, next) {
     const identifier = String(username || '').trim();
     const admin = await prisma.adminUser.findFirst({
       where: {
-        OR: [{ username: identifier }, { email: identifier.toLowerCase() }],
+        OR: [
+          { username: { equals: identifier, mode: 'insensitive' } },
+          { email: { equals: identifier.toLowerCase(), mode: 'insensitive' } },
+        ],
       },
     });
     if (!admin || !admin.isActive) {
@@ -171,7 +174,10 @@ export async function adminSendResetOtp(req, res, next) {
     const identifier = String(req.body.identifier || '').trim();
     const admin = await prisma.adminUser.findFirst({
       where: {
-        OR: [{ username: identifier }, { email: identifier.toLowerCase() }],
+        OR: [
+          { username: { equals: identifier, mode: 'insensitive' } },
+          { email: { equals: identifier.toLowerCase(), mode: 'insensitive' } },
+        ],
       },
     });
     if (!admin || !admin.isActive || !admin.email) {

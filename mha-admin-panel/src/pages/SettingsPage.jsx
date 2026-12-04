@@ -259,11 +259,12 @@ export default function SettingsPage() {
       {isSuperAdmin && (
         <>
           <h3>Create Staff Admin (Super Admin Only)</h3>
-          <form onSubmit={createStaff} className="card-box">
+          <form onSubmit={createStaff} className="card-box" autoComplete="off">
             <div className="form-grid">
               <label>Username
                 <input
                   required
+                  autoComplete="off"
                   value={staffForm.username}
                   onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value })}
                   placeholder="e.g. rahul_manager"
@@ -273,6 +274,7 @@ export default function SettingsPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="off"
                   value={staffForm.email}
                   onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
                   placeholder="rahul@mha-shop.com"
@@ -298,9 +300,10 @@ export default function SettingsPage() {
               </label>
               <label>Password (min 6 chars)
                 <input
-                  type="password"
+                  type="text"
                   required
                   minLength={6}
+                  autoComplete="new-password"
                   value={staffForm.password}
                   onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })}
                   placeholder="Set initial password"
@@ -377,7 +380,7 @@ export default function SettingsPage() {
                   </select>
                 </label>
                 <label>New Password (optional)
-                  <input type="password" minLength={6} value={editingStaff.password || ''} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} placeholder="Leave blank to keep unchanged" />
+                  <input type="text" minLength={6} autoComplete="new-password" value={editingStaff.password || ''} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} placeholder="Leave blank to keep unchanged" />
                 </label>
               </div>
               {editingStaff.role !== 'SUPER_ADMIN' && (
