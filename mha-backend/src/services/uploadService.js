@@ -7,23 +7,53 @@ function cleanEnvVal(val) {
   return String(val || '').trim().replace(/^["']|["']$/g, '');
 }
 
-async function uploadToCloudinary(file) {
-  const cloudName = cleanEnvVal(process.env.CLOUDINARY_CLOUD_NAME);
-  const apiKey = cleanEnvVal(process.env.CLOUDINARY_API_KEY);
-  const apiSecret = cleanEnvVal(process.env.CLOUDINARY_API_SECRET);
+function getCloudinaryCredentials() {
+  const url = cleanEnvVal(process.env.CLOUDINARY_URL);
+  if (url.startsWith('cloudinary://')) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.username && parsed.password && parsed.hostname) {
+        return {
+          cloudName: decodeURIComponent(parsed.hostname),
+          apiKey: decodeURIComponent(parsed.username),
+          apiSecret: decodeURIComponent(parsed.password),
+        };
+      }
+    } catch {
+      // Fall back to individual env vars
+    }
+  }
+  return {
+    cloudName: cleanEnvVal(process.env.CLOUDINARY_CLOUD_NAME),
+    apiKey: cleanEnvVal(process.env.CLOUDINARY_API_KEY),
+    apiSecret: cleanEnvVal(process.env.CLOUDINARY_API_SECRET),
+  };
+}
 
+async function uploadToCloudinary(file, creds) {
+  const { cloudName, apiKey, apiSecret } = creds;
   const timestamp = Math.floor(Date.now() / 1000);
   const folder = cleanEnvVal(process.env.CLOUDINARY_FOLDER) || 'mha-uploads';
-  const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
-  const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
+  const uploadPreset = cleanEnvVal(process.env.CLOUDINARY_UPLOAD_PRESET);
 
   const buffer = await fs.readFile(file.path);
   const form = new FormData();
-  form.append('file', new Blob([buffer], { type: file.mimetype || 'application/octet-stream' }), file.originalname || file.filename);
-  form.append('api_key', apiKey);
-  form.append('timestamp', String(timestamp));
+  form.append(
+    'file',
+    new Blob([buffer], { type: file.mimetype || 'application/octet-stream' }),
+    file.originalname || file.filename
+  );
   form.append('folder', folder);
-  form.append('signature', signature);
+
+  if (uploadPreset) {
+    form.append('upload_preset', uploadPreset);
+  } else {
+    const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
+    form.append('api_key', apiKey);
+    form.append('timestamp', String(timestamp));
+    form.append('signature', signature);
+  }
 
   const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, {
     method: 'POST',
@@ -32,7 +62,10 @@ async function uploadToCloudinary(file) {
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new AppError(`Cloudinary upload failed (${res.status}): ${errText.slice(0, 120)}`, 502);
+    throw new AppError(
+      `Cloudinary upload failed (${res.status}) [cloud=${cloudName}, keyLen=${apiKey.length}, secretLen=${apiSecret.length}]: ${errText.slice(0, 120)}`,
+      502
+    );
   }
 
   const data = await res.json();
@@ -42,19 +75,27 @@ async function uploadToCloudinary(file) {
 
 /**
  * Uploads to Cloudinary when credentials are configured (or STORAGE_PROVIDER='cloudinary'),
- * otherwise returns the local /uploads/ path.
+ * otherwise falls back to the local /uploads/ path.
  */
 export async function getUploadedFileUrl(file) {
   if (!file) return null;
 
+  const creds = getCloudinaryCredentials();
+  const uploadPreset = cleanEnvVal(process.env.CLOUDINARY_UPLOAD_PRESET);
   const hasCloudinaryCreds = Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
+    creds.cloudName && ((creds.apiKey && creds.apiSecret) || uploadPreset)
   );
 
   if (hasCloudinaryCreds) {
-    return uploadToCloudinary(file);
+    try {
+      return await uploadToCloudinary(file, creds);
+    } catch (err) {
+      if (env.storageProvider === 'cloudinary') {
+        throw err;
+      }
+      console.warn('[uploadService] Cloudinary failed, using local /uploads fallback:', err.message);
+      return `/uploads/${file.filename}`;
+    }
   }
 
   if (env.storageProvider === 'cloudinary') {
