@@ -6,7 +6,8 @@ import { inr, useStore } from '../context/StoreContext.jsx';
 const SECTIONS = [
   ['/member', 'Member Area', '#1e9e5a'],
   ['/units', 'Unit & Profit Sharing', '#6b4fc9'],
-  ['/referral', 'Referral & Sponsor', '#2b6cd9'],
+  ['/referral', 'Referral Network', '#2b6cd9'],
+  ['/sponsor', 'Sponsor Income', '#0d9488'],
   ['/incomes', 'Other Incomes', '#f08a1c'],
   ['/ledger', 'Financial Ledger & Settlement', '#d6457a'],
   ['/legal', 'Legal & Technical', '#376c9c'],
@@ -361,8 +362,12 @@ export default function MemberPortalPage({ section = 'member' }) {
                         </table>
                       </div>
                     ) : <p>No commissions recorded yet.</p>}
+                  </>
+                )}
 
-                    <h3>Sponsor Benefits ({sponsorBenefits.length})</h3>
+                {section === 'sponsor' && (
+                  <>
+                    <h3>Sponsor Income ({sponsorBenefits.length})</h3>
                     {sponsorBenefits.length ? (
                       <div className="tw">
                         <table>
@@ -371,29 +376,14 @@ export default function MemberPortalPage({ section = 'member' }) {
                             {sponsorBenefits.map((b) => (
                               <tr key={b.id}>
                                 <td>{new Date(b.createdAt).toLocaleDateString()}</td>
-                                <td>{b.benefitType || b.description || 'Sponsor Benefit'}</td>
+                                <td>{b.benefitType || b.description || 'Sponsor Income'}</td>
                                 <td>{inr(b.amount)}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
-                    ) : <p>No sponsor benefits credited yet.</p>}
-
-                    <h3>25-Level Referral &amp; Sponsor Plan</h3>
-                    <div className="tw">
-                      <table>
-                        <thead><tr><th>Tier / Level</th><th>Rate</th><th>Details</th></tr></thead>
-                        <tbody>
-                          <tr><td>Level 1</td><td>8%</td><td>Direct referral order commission</td></tr>
-                          <tr><td>Levels 2 – 4</td><td>2%</td><td>Tier 2 to 4 network commission</td></tr>
-                          <tr><td>Level 5</td><td>1%</td><td>Tier 5 network commission</td></tr>
-                          <tr><td>Levels 6 – 9</td><td>0.5%</td><td>Tier 6 to 9 network commission</td></tr>
-                          <tr><td>Levels 10 – 25</td><td>0.25%</td><td>Deep network up to 25 levels</td></tr>
-                          <tr><td>Sponsor Benefit</td><td>0.5% / 0.25% / 0.25%</td><td>3-generation monthly sponsor bonus</td></tr>
-                        </tbody>
-                      </table>
-                    </div>
+                    ) : <p>No sponsor income credited yet.</p>}
                   </>
                 )}
 

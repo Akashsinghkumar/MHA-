@@ -60,11 +60,11 @@ export default function MlmManagementPage() {
             </div>
           </div>
 
-          <h3>25-Level Commission &amp; Unit Rules</h3>
+          <h3>1. Level Income (Referral — Every-Day Closing, 25 Levels = 21%)</h3>
           <div className="table-wrap" style={{ marginBottom: '18px' }}>
             <table>
               <thead>
-                <tr><th>Tier / Level Range</th><th>Commission Rate</th><th>Rule Summary</th></tr>
+                <tr><th>Level</th><th>Income %</th><th>Example on ₹10,000 Purchase</th></tr>
               </thead>
               <tbody>
                 {(cfg?.levelRates || []).map((lv, idx) => (
@@ -77,16 +77,25 @@ export default function MlmManagementPage() {
                       </b>
                     </td>
                     <td><b>{lv.rate}%</b></td>
-                    <td>Distributed automatically on qualifying order completion (Total 21% across 25 levels)</td>
+                    <td>{inr(10000 * (lv.rate / 100))} each</td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3>2. Sponsor Income (Monthly Closing — 12 Months Benefit)</h3>
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+            <table>
+              <thead>
+                <tr><th>Sponsor Tier</th><th>Income %</th><th>Rule Summary</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><b>Sponsor 1</b></td><td><b>0.50%</b></td><td>Monthly closing, 12-month benefit tracking</td></tr>
+                <tr><td><b>Sponsor 2</b></td><td><b>0.25%</b></td><td>Monthly closing, 12-month benefit tracking</td></tr>
+                <tr><td><b>Sponsor 3</b></td><td><b>0.25%</b></td><td>Monthly closing, 12-month benefit tracking</td></tr>
                 <tr>
-                  <td><b>Sponsor Generations (1 / 2 / 3)</b></td>
-                  <td><b>0.5% / 0.25% / 0.25%</b></td>
-                  <td>Monthly Sponsor Benefit across 3 generations</td>
-                </tr>
-                <tr>
-                  <td><b>Unit Threshold &amp; Profit Share</b></td>
+                  <td><b>Unit &amp; Profit Share</b></td>
                   <td><b>{inr(cfg?.unitValueInr || 5000)} / {cfg?.profitSharePercent ?? 20}%</b></td>
                   <td>Carry forward rolls over automatically; {cfg?.payoutDeductionPercent ?? 10}% deduction on payout</td>
                 </tr>

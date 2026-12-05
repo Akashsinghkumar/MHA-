@@ -52,6 +52,7 @@ export default function App() {
       '/member': 'member',
       '/units': 'units',
       '/referral': 'referral',
+      '/sponsor': 'sponsor',
       '/incomes': 'incomes',
       '/ledger': 'ledger',
       '/legal': 'legal',
@@ -79,6 +80,7 @@ export default function App() {
         <Route path="/member" element={<MemberPortalPage section="member" />} />
         <Route path="/units" element={<MemberPortalPage section="units" />} />
         <Route path="/referral" element={<MemberPortalPage section="referral" />} />
+        <Route path="/sponsor" element={<MemberPortalPage section="sponsor" />} />
         <Route path="/incomes" element={<MemberPortalPage section="incomes" />} />
         <Route path="/ledger" element={<MemberPortalPage section="ledger" />} />
         <Route path="/legal" element={<MemberPortalPage section="legal" />} />

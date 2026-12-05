@@ -15,7 +15,7 @@ const LINKS = [
   ['/member', 'My Account'],
 ];
 
-const PORTAL_PATHS = ['/member', '/units', '/referral', '/incomes', '/ledger', '/legal'];
+const PORTAL_PATHS = ['/member', '/units', '/referral', '/sponsor', '/incomes', '/ledger', '/legal'];
 
 export default function SiteNav() {
   const { pathname } = useLocation();
