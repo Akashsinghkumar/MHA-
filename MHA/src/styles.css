@@ -275,59 +275,71 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
 @media(max-width:850px){body[data-page="furniture"] #roomPlanner .room-planner-layout{grid-template-columns:1fr}body[data-page="furniture"] #roomPlanner .room-stage{height:clamp(380px,58vh,600px);min-height:380px}}
 @media(max-width:520px){body[data-page="furniture"] #roomPlanner .room-stage{height:52vh;min-height:320px}body[data-page="furniture"] #roomPlanner .room-placed-item{width:min(64vw,250px)}body[data-page="furniture"] #roomPlanner .room-placed-item img{height:105px}}
 
-/* Dark mode contrast fixes: ensure all text on dark surfaces is clearly visible */
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) body{background:var(--bg);color:var(--ink)}
-  :root:not([data-theme="light"]) .bar h2,
-  :root:not([data-theme="light"]) .home-subheading h3,
-  :root:not([data-theme="light"]) .home-tiles b,
-  :root:not([data-theme="light"]) .home-product-info h3,
-  :root:not([data-theme="light"]) .sitemap-cards>button b,
-  :root:not([data-theme="light"]) .sitemap-cards>article b,
-  :root:not([data-theme="light"]) .service-tools>section h3,
-  :root:not([data-theme="light"]) .track-card h3,
-  :root:not([data-theme="light"]) .room-planner-heading h2,
-  :root:not([data-theme="light"]) .room-planner-catalog>h3,
-  :root:not([data-theme="light"]) .planner-preview-head h3,
-  :root:not([data-theme="light"]) .planner-product-info b{color:var(--ink)}
+/* Dark theme contrast rules when data-theme="dark" (or OS dark without explicit light) */
+:root[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+:root[data-theme="dark"] .bar h2,
+:root[data-theme="dark"] .home-subheading h3,
+:root[data-theme="dark"] .home-tiles b,
+:root[data-theme="dark"] .home-product-info h3,
+:root[data-theme="dark"] .sitemap-cards>button b,
+:root[data-theme="dark"] .sitemap-cards>article b,
+:root[data-theme="dark"] .service-tools>section h3,
+:root[data-theme="dark"] .track-card h3,
+:root[data-theme="dark"] .room-planner-heading h2,
+:root[data-theme="dark"] .room-planner-catalog>h3,
+:root[data-theme="dark"] .planner-preview-head h3,
+:root[data-theme="dark"] .planner-product-info b,
+:root[data-theme="dark"] .ct,
+:root[data-theme="dark"] .ct h3,
+:root[data-theme="dark"] .sb button,
+:root[data-theme="dark"] .mt button{color:var(--ink)}
 
-  :root:not([data-theme="light"]) .home-tiles span,
-  :root:not([data-theme="light"]) .home-section-note,
-  :root:not([data-theme="light"]) .sitemap-cards span,
-  :root:not([data-theme="light"]) .gallery-cards span{color:var(--mut)}
+:root[data-theme="dark"] .home-tiles span,
+:root[data-theme="dark"] .home-section-note,
+:root[data-theme="dark"] .sitemap-cards span,
+:root[data-theme="dark"] .gallery-cards span{color:var(--mut)}
 
-  :root:not([data-theme="light"]) .home-tiles strong,
-  :root:not([data-theme="light"]) .offer-view-all,
-  :root:not([data-theme="light"]) .support-contact-links a,
-  :root:not([data-theme="light"]) .planner-product-info span,
-  :root:not([data-theme="light"]) .planner-preview-head>strong,
-  :root:not([data-theme="light"]) .planner-clear,
-  :root:not([data-theme="light"]) .service-tools p,
-  :root:not([data-theme="light"]) .kp strong,
-  :root:not([data-theme="light"]) .earn strong{color:#ff7bc2}
+:root[data-theme="dark"] .home-tiles strong,
+:root[data-theme="dark"] .offer-view-all,
+:root[data-theme="dark"] .support-contact-links a,
+:root[data-theme="dark"] .planner-product-info span,
+:root[data-theme="dark"] .planner-preview-head>strong,
+:root[data-theme="dark"] .planner-clear,
+:root[data-theme="dark"] .service-tools p,
+:root[data-theme="dark"] .kp strong,
+:root[data-theme="dark"] .earn strong{color:#ff7bc2}
 
-  :root:not([data-theme="light"]) .un{color:#ffd24d}
+:root[data-theme="dark"] .un{color:#ffd24d}
 
-  :root:not([data-theme="light"]) .home-products{background:rgba(22,32,47,.75);border-color:var(--ln)}
-  :root:not([data-theme="light"]) .home-tiles button,
-  :root:not([data-theme="light"]) .home-product-card,
-  :root:not([data-theme="light"]) .pc,
-  :root:not([data-theme="light"]) .sitemap-cards>button,
-  :root:not([data-theme="light"]) .sitemap-cards>article,
-  :root:not([data-theme="light"]) .service-tools>section,
-  :root:not([data-theme="light"]) .track-card,
-  :root:not([data-theme="light"]) .support-grid>details,
-  :root:not([data-theme="light"]) .gallery-cards>article,
-  :root:not([data-theme="light"]) .room-planner,
-  :root:not([data-theme="light"]) .room-planner-catalog,
-  :root:not([data-theme="light"]) .room-planner-preview,
-  :root:not([data-theme="light"]) .planner-product,
-  :root:not([data-theme="light"]) .admin-login-card{background:var(--sf);border-color:var(--ln);color:var(--ink)}
-  :root:not([data-theme="light"]) .admin-login-wrap{background:var(--bg)}
-  :root:not([data-theme="light"]) .home-product-visual,
-  :root:not([data-theme="light"]) .pc .im{background:#1d2a3d!important}
-  :root:not([data-theme="light"]) .room-type-tabs button{background:var(--bg);border-color:var(--ln);color:var(--ink)}
-}
+:root[data-theme="dark"] .home-products{background:rgba(22,32,47,.75);border-color:var(--ln)}
+:root[data-theme="dark"] .home-tiles button,
+:root[data-theme="dark"] .home-product-card,
+:root[data-theme="dark"] .pc,
+:root[data-theme="dark"] .sitemap-cards>button,
+:root[data-theme="dark"] .sitemap-cards>article,
+:root[data-theme="dark"] .service-tools>section,
+:root[data-theme="dark"] .track-card,
+:root[data-theme="dark"] .support-grid>details,
+:root[data-theme="dark"] .gallery-cards>article,
+:root[data-theme="dark"] .room-planner,
+:root[data-theme="dark"] .room-planner-catalog,
+:root[data-theme="dark"] .room-planner-preview,
+:root[data-theme="dark"] .planner-product,
+:root[data-theme="dark"] .admin-login-card,
+:root[data-theme="dark"] .mt,
+:root[data-theme="dark"] .sb,
+:root[data-theme="dark"] .ct,
+:root[data-theme="dark"] .site-nav{background:var(--sf);border-color:var(--ln);color:var(--ink)}
+:root[data-theme="dark"] .kp div,
+:root[data-theme="dark"] .cb,
+:root[data-theme="dark"] .sb button.on,
+:root[data-theme="dark"] .admin-login-wrap{background:var(--bg);border-color:var(--ln);color:var(--ink)}
+:root[data-theme="dark"] .f,
+:root[data-theme="dark"] .cb input,
+:root[data-theme="dark"] .cb select{background:var(--sf);border-color:var(--ln);color:var(--ink)}
+:root[data-theme="dark"] .home-product-visual,
+:root[data-theme="dark"] .pc .im{background:#1d2a3d!important}
+:root[data-theme="dark"] .room-type-tabs button{background:var(--bg);border-color:var(--ln);color:var(--ink)}
 
 /* 2nd Design: Clean 2-column split Hero Banner on Home & Page Banners */
 .hero.hero-split{background:#4b173b;height:410px;min-height:410px}

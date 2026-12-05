@@ -5,7 +5,19 @@ import { ADMIN_NAV_ITEMS, hasAdminPermission } from '../permissions.js';
 
 export default function AdminLayout({ onLogout }) {
   const [admin, setAdmin] = useState(() => getAdminUser());
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('mha_admin_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('mha_admin_theme', theme); } catch {}
+  }, [theme]);
 
   useEffect(() => {
     let active = true;
@@ -36,6 +48,15 @@ export default function AdminLayout({ onLogout }) {
       <header className="topbar">
         <h1>MHA — Admin Panel</h1>
         <div className="topbar-right">
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+          >
+            {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+          </button>
           <span>{admin?.username || 'Admin'} ({admin?.role || 'STAFF'})</span>
           <button className="btn ghost sm" onClick={handleLogout}>Sign out</button>
         </div>

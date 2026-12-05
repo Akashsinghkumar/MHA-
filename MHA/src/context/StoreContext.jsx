@@ -40,6 +40,23 @@ export function StoreProvider({ children }) {
   });
   const [compare, setCompare] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('mha_theme');
+      return saved === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('mha_theme', theme); } catch {}
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -210,6 +227,8 @@ export function StoreProvider({ children }) {
         toggleCompare,
         searchQuery,
         setSearchQuery,
+        theme,
+        toggleTheme,
         cartOpen,
         setCartOpen,
         checkoutOpen,

@@ -12,6 +12,32 @@
   --ok: #16a34a;
   --err: #dc2626;
 }
+:root[data-theme="dark"] {
+  --bg: #0b111d;
+  --sf: #131c2e;
+  --sf2: #1b2840;
+  --ink: #e2e8f0;
+  --mut: #94a3b8;
+  --brand: #3b82f6;
+  --brand2: #1d4ed8;
+  --teal: #14b8a6;
+  --gold: #f59e0b;
+  --ln: #26344d;
+  --ok: #22c55e;
+  --err: #ef4444;
+}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+:root[data-theme="dark"] .btn.ghost {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
 * { box-sizing: border-box; }
 html { scroll-padding-top: 76px; }
 body {
