@@ -7,6 +7,7 @@ import {
   adminSendResetOtp,
   adminResetPassword,
   adminRegister,
+  adminGetMe,
   adminChangePassword,
   adminUpdateProfile,
   adminListStaff,
@@ -78,6 +79,7 @@ router.use((req, res, next) => {
   }
   next();
 });
+router.get('/me', adminGetMe);
 router.put('/profile', adminUpdateProfile);
 router.put('/change-password', adminChangePassword);
 router.post('/register', requirePermission('*'), adminRegister);
@@ -117,19 +119,19 @@ router.put('/settings', requirePermission('settings'), adminUpdateSettings);
 router.get('/logs', requirePermission('logs'), adminGetLogs);
 
 // Website CMS Management
-router.get('/banners', adminListBanners);
-router.post('/banners', upload.single('image'), adminCreateBanner);
-router.put('/banners/:id', upload.single('image'), adminUpdateBanner);
-router.delete('/banners/:id', adminDeleteBanner);
+router.get('/banners', requirePermission('settings'), adminListBanners);
+router.post('/banners', requirePermission('settings'), upload.single('image'), adminCreateBanner);
+router.put('/banners/:id', requirePermission('settings'), upload.single('image'), adminUpdateBanner);
+router.delete('/banners/:id', requirePermission('settings'), adminDeleteBanner);
 
-router.get('/site-content', adminListSiteContent);
-router.put('/site-content/:pageKey', upload.single('image'), adminUpdateSiteContent);
+router.get('/site-content', requirePermission('settings'), adminListSiteContent);
+router.put('/site-content/:pageKey', requirePermission('settings'), upload.single('image'), adminUpdateSiteContent);
 
-router.get('/gallery', adminListGallery);
-router.post('/gallery', upload.single('image'), adminCreateGalleryItem);
-router.delete('/gallery/:id', adminDeleteGalleryItem);
+router.get('/gallery', requirePermission('gallery'), adminListGallery);
+router.post('/gallery', requirePermission('gallery'), upload.single('image'), adminCreateGalleryItem);
+router.delete('/gallery/:id', requirePermission('gallery'), adminDeleteGalleryItem);
 
-router.post('/faqs', adminUpsertFaq);
-router.delete('/faqs/:id', adminDeleteFaq);
+router.post('/faqs', requirePermission('support'), adminUpsertFaq);
+router.delete('/faqs/:id', requirePermission('support'), adminDeleteFaq);
 
 export default router;

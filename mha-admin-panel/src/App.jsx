@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { getAdminToken } from './api.js';
+import { getAdminToken, getAdminUser } from './api.js';
+import { hasAdminPermission } from './permissions.js';
 import AdminLayout from './components/AdminLayout.jsx';
 import AdminAuthPage from './pages/AdminAuthPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
@@ -14,6 +15,14 @@ import WebsiteCmsPage from './pages/WebsiteCmsPage.jsx';
 import SupportCenterPage from './pages/SupportCenterPage.jsx';
 import GalleryManagementPage from './pages/GalleryManagementPage.jsx';
 
+function RequirePermission({ perms, children }) {
+  const admin = getAdminUser();
+  if (!hasAdminPermission(admin, perms)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getAdminToken()));
 
@@ -26,15 +35,15 @@ export default function App() {
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="website-cms" element={<WebsiteCmsPage />} />
-        <Route path="gallery-management" element={<GalleryManagementPage />} />
-        <Route path="support-center" element={<SupportCenterPage />} />
-        <Route path="users" element={<UsersDataPage />} />
-        <Route path="products" element={<ProductsPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="offers" element={<OffersPage />} />
-        <Route path="payouts" element={<PayoutsPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="website-cms" element={<RequirePermission perms={['settings']}><WebsiteCmsPage /></RequirePermission>} />
+        <Route path="gallery-management" element={<RequirePermission perms={['gallery']}><GalleryManagementPage /></RequirePermission>} />
+        <Route path="support-center" element={<RequirePermission perms={['support']}><SupportCenterPage /></RequirePermission>} />
+        <Route path="users" element={<RequirePermission perms={['users', 'kyc']}><UsersDataPage /></RequirePermission>} />
+        <Route path="products" element={<RequirePermission perms={['products', 'categories']}><ProductsPage /></RequirePermission>} />
+        <Route path="orders" element={<RequirePermission perms={['orders']}><OrdersPage /></RequirePermission>} />
+        <Route path="offers" element={<RequirePermission perms={['offers']}><OffersPage /></RequirePermission>} />
+        <Route path="payouts" element={<RequirePermission perms={['finance']}><PayoutsPage /></RequirePermission>} />
+        <Route path="settings" element={<RequirePermission perms={['settings', 'logs']}><SettingsPage /></RequirePermission>} />
       </Route>
       <Route path="*" element={<Navigate to={authed ? '/dashboard' : '/login'} replace />} />
     </Routes>

@@ -233,6 +233,10 @@ export async function adminResetPassword(req, res, next) {
   }
 }
 
+export function adminGetMe(req, res) {
+  res.json({ admin: req.admin });
+}
+
 export async function adminUpdateProfile(req, res, next) {
   try {
     const { username, email } = req.body;

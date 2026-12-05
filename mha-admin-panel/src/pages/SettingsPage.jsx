@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch, getAdminUser, setAdminUser } from '../api.js';
+import { hasAdminPermission } from '../permissions.js';
 
 const PERMISSION_OPTIONS = [
   ['products', 'Products'],
@@ -28,6 +29,8 @@ export default function SettingsPage() {
   const isDefaultSetup = searchParams.get('setup') === '1';
   const currentAdmin = getAdminUser();
   const isSuperAdmin = currentAdmin?.role === 'SUPER_ADMIN';
+  const canSettings = hasAdminPermission(currentAdmin, ['settings']);
+  const canLogs = hasAdminPermission(currentAdmin, ['logs']);
 
   const [profileForm, setProfileForm] = useState({
     username: currentAdmin?.username || '',
@@ -71,15 +74,16 @@ export default function SettingsPage() {
       if (adminOverride) qs.set('adminId', adminOverride);
       if (todayOverride) qs.set('today', 'true');
 
-      const reqs = [
-        apiFetch('/admin/settings'),
-        apiFetch(`/admin/logs${qs.toString() ? `?${qs.toString()}` : ''}`),
-      ];
-      if (isSuperAdmin) reqs.push(apiFetch('/admin/staff'));
-      const [sRes, lRes, stRes] = await Promise.all(reqs);
-      setSettings(sRes.settings || {});
-      setLogs(lRes.logs || []);
-      if (lRes.todaySummary) setTodaySummary(lRes.todaySummary);
+      const [sRes, lRes, stRes] = await Promise.all([
+        canSettings ? apiFetch('/admin/settings') : Promise.resolve(null),
+        canLogs ? apiFetch(`/admin/logs${qs.toString() ? `?${qs.toString()}` : ''}`) : Promise.resolve(null),
+        isSuperAdmin ? apiFetch('/admin/staff') : Promise.resolve(null),
+      ]);
+      if (sRes?.settings) setSettings(sRes.settings);
+      if (lRes) {
+        setLogs(lRes.logs || []);
+        if (lRes.todaySummary) setTodaySummary(lRes.todaySummary);
+      }
       if (stRes?.staff) setStaffList(stRes.staff);
     } catch (err) {
       setLoadErr(err.message || 'Could not load settings from server.');
@@ -237,24 +241,28 @@ export default function SettingsPage() {
         {profileErr && <p className="err">{profileErr}</p>}
       </form>
 
-      <h3>Store Settings</h3>
-      <form onSubmit={save} className="card-box">
-        <div className="form-grid">
-          <label>Unit Value (₹)
-            <input value={settings.unit_value || ''} onChange={(e) => setSettings({ ...settings, unit_value: e.target.value })} />
-          </label>
-          <label>Profit Share %
-            <input value={settings.profit_share_percent || ''} onChange={(e) => setSettings({ ...settings, profit_share_percent: e.target.value })} />
-          </label>
-          <label>Payout Deduction %
-            <input value={settings.payout_deduction_percent || ''} onChange={(e) => setSettings({ ...settings, payout_deduction_percent: e.target.value })} />
-          </label>
-          <label>Support Email
-            <input value={settings.support_email || ''} onChange={(e) => setSettings({ ...settings, support_email: e.target.value })} />
-          </label>
-        </div>
-        <button className="btn" style={{ marginTop: '12px' }} type="submit">Save Settings</button>
-      </form>
+      {canSettings && (
+        <>
+          <h3>Store Settings</h3>
+          <form onSubmit={save} className="card-box">
+            <div className="form-grid">
+              <label>Unit Value (₹)
+                <input value={settings.unit_value || ''} onChange={(e) => setSettings({ ...settings, unit_value: e.target.value })} />
+              </label>
+              <label>Profit Share %
+                <input value={settings.profit_share_percent || ''} onChange={(e) => setSettings({ ...settings, profit_share_percent: e.target.value })} />
+              </label>
+              <label>Payout Deduction %
+                <input value={settings.payout_deduction_percent || ''} onChange={(e) => setSettings({ ...settings, payout_deduction_percent: e.target.value })} />
+              </label>
+              <label>Support Email
+                <input value={settings.support_email || ''} onChange={(e) => setSettings({ ...settings, support_email: e.target.value })} />
+              </label>
+            </div>
+            <button className="btn" style={{ marginTop: '12px' }} type="submit">Save Settings</button>
+          </form>
+        </>
+      )}
 
       {isSuperAdmin && (
         <>
@@ -506,7 +514,9 @@ export default function SettingsPage() {
         {pwErr && <p className="err">{pwErr}</p>}
       </form>
 
-      <h3>Staff &amp; Role Activity Monitor ({logTodayOnly ? 'Today' : 'All Recent'} — {logs.length} actions)</h3>
+      {canLogs && (
+        <>
+          <h3>Staff &amp; Role Activity Monitor ({logTodayOnly ? 'Today' : 'All Recent'} — {logs.length} actions)</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '12px' }}>
         {[
           ['MANAGER', 'Manager Today'],
@@ -608,6 +618,8 @@ export default function SettingsPage() {
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </>
   );
 }

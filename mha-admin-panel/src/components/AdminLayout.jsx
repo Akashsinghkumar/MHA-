@@ -1,23 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { getAdminUser, setAdminToken, setAdminUser } from '../api.js';
-
-const NAV_ITEMS = [
-  ['/dashboard', 'Dashboard & Reports'],
-  ['/website-cms', 'Website CMS (Design & Data)'],
-  ['/gallery-management', 'Gallery Management'],
-  ['/users', 'Member & KYC Approval'],
-  ['/products', 'Product Management'],
-  ['/orders', 'Order Management'],
-  ['/offers', 'Offers Management'],
-  ['/payouts', 'Payouts & Closing'],
-  ['/support-center', 'Support Center'],
-  ['/settings', 'Settings & Logs'],
-];
+import { apiFetch, getAdminUser, setAdminToken, setAdminUser } from '../api.js';
+import { ADMIN_NAV_ITEMS, hasAdminPermission } from '../permissions.js';
 
 export default function AdminLayout({ onLogout }) {
-  const admin = getAdminUser();
+  const [admin, setAdmin] = useState(() => getAdminUser());
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/admin/me')
+      .then((res) => {
+        if (active && res?.admin) {
+          setAdminUser(res.admin);
+          setAdmin(res.admin);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleLogout() {
     setAdminToken('');
@@ -25,6 +28,8 @@ export default function AdminLayout({ onLogout }) {
     if (onLogout) onLogout();
     navigate('/login');
   }
+
+  const visibleNavItems = ADMIN_NAV_ITEMS.filter((item) => hasAdminPermission(admin, item.perms));
 
   return (
     <>
@@ -38,7 +43,7 @@ export default function AdminLayout({ onLogout }) {
       <div className="layout">
         <aside className="sidebar">
           <h2>Management</h2>
-          {NAV_ITEMS.map(([to, label]) => (
+          {visibleNavItems.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
@@ -52,7 +57,7 @@ export default function AdminLayout({ onLogout }) {
           ))}
         </aside>
         <main className="content">
-          <Outlet />
+          <Outlet context={{ admin }} />
         </main>
       </div>
     </>
