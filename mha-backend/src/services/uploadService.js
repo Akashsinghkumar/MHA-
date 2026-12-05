@@ -3,13 +3,17 @@ import fs from 'node:fs/promises';
 import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 
+function cleanEnvVal(val) {
+  return String(val || '').trim().replace(/^["']|["']$/g, '');
+}
+
 async function uploadToCloudinary(file) {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const cloudName = cleanEnvVal(process.env.CLOUDINARY_CLOUD_NAME);
+  const apiKey = cleanEnvVal(process.env.CLOUDINARY_API_KEY);
+  const apiSecret = cleanEnvVal(process.env.CLOUDINARY_API_SECRET);
 
   const timestamp = Math.floor(Date.now() / 1000);
-  const folder = process.env.CLOUDINARY_FOLDER || 'mha-uploads';
+  const folder = cleanEnvVal(process.env.CLOUDINARY_FOLDER) || 'mha-uploads';
   const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
   const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
 
