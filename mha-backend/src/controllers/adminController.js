@@ -8,6 +8,13 @@ import { createAndSendOtp, verifyOtpCode } from '../services/otpService.js';
 import { refundGatewayPayment } from '../services/paymentService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
 import { verifyFirebaseIdToken } from '../services/firebaseAuthService.js';
+import {
+  LEVEL_COMMISSION_RATES,
+  PAYOUT_DEDUCTION_PERCENT,
+  PROFIT_SHARE_PERCENT,
+  SPONSOR_GENERATION_RATES,
+  UNIT_VALUE_INR,
+} from '../config/constants.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -1001,6 +1008,66 @@ export async function adminUpdateSettings(req, res, next) {
     }
     await logAdminAction(req.admin.id, 'UPDATE_SETTINGS', `Updated ${entries.length} settings`, req.ip);
     res.json({ message: 'Settings updated' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminGetMlmOverview(_req, res, next) {
+  try {
+    const [totalUnits, commissionAgg, profitAgg, sponsorAgg, members, recentCommissions, recentProfitShares] =
+      await Promise.all([
+        prisma.memberUnit.count(),
+        prisma.commission.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+        prisma.profitSharing.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+        prisma.sponsorBenefit.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+        prisma.user.findMany({
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            referralCode: true,
+            carryForward: true,
+            referredBy: { select: { name: true, referralCode: true } },
+            _count: { select: { units: true, referrals: true, commissionsEarned: true } },
+          },
+          orderBy: { id: 'desc' },
+          take: 50,
+        }),
+        prisma.commission.findMany({
+          include: {
+            user: { select: { name: true, referralCode: true } },
+            sourceUser: { select: { name: true, referralCode: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+        }),
+        prisma.profitSharing.findMany({
+          include: { user: { select: { name: true, referralCode: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+        }),
+      ]);
+
+    res.json({
+      config: {
+        unitValueInr: UNIT_VALUE_INR,
+        profitSharePercent: PROFIT_SHARE_PERCENT,
+        payoutDeductionPercent: PAYOUT_DEDUCTION_PERCENT,
+        levelRates: LEVEL_COMMISSION_RATES,
+        sponsorRates: SPONSOR_GENERATION_RATES,
+      },
+      summary: {
+        totalUnits,
+        totalCommissions: Number(commissionAgg._sum.amount || 0),
+        totalCommissionEntries: commissionAgg._count.id || 0,
+        totalProfitShared: Number(profitAgg._sum.amount || 0),
+        totalSponsorBenefits: Number(sponsorAgg._sum.amount || 0),
+      },
+      members,
+      recentCommissions,
+      recentProfitShares,
+    });
   } catch (err) {
     next(err);
   }

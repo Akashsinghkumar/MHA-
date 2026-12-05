@@ -3,6 +3,7 @@ export const ADMIN_NAV_ITEMS = [
   { to: '/website-cms', label: 'Website CMS (Design & Data)', perms: ['settings'] },
   { to: '/gallery-management', label: 'Gallery Management', perms: ['gallery'] },
   { to: '/users', label: 'Member & KYC Approval', perms: ['users', 'kyc'] },
+  { to: '/mlm', label: 'Units & 25-Level Referral', perms: ['users', 'finance'] },
   { to: '/products', label: 'Product Management', perms: ['products', 'categories'] },
   { to: '/orders', label: 'Order Management', perms: ['orders'] },
   { to: '/offers', label: 'Offers Management', perms: ['offers'] },

@@ -269,7 +269,7 @@ export default function MemberPortalPage({ section = 'member' }) {
                             {units.units.map((u) => (
                               <tr key={u.id}>
                                 <td>#{u.unitNumber}</td>
-                                <td>{inr(u.thresholdAmount || 10000)}</td>
+                                <td>{inr(u.maxCap || u.thresholdAmount || 5000)}</td>
                                 <td>{u.status || 'Active'}</td>
                                 <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                               </tr>
@@ -277,7 +277,7 @@ export default function MemberPortalPage({ section = 'member' }) {
                           </tbody>
                         </table>
                       </div>
-                    ) : <p>Complete ₹10,000 in qualifying purchases to unlock your first Unit.</p>}
+                    ) : <p>Complete ₹5,000 in qualifying purchases to unlock your first Unit (20% Profit Sharing).</p>}
 
                     <h3>Profit Sharing History ({profitShare.length})</h3>
                     {profitShare.length ? (
@@ -394,6 +394,21 @@ export default function MemberPortalPage({ section = 'member' }) {
                         </table>
                       </div>
                     ) : <p>No sponsor benefits credited yet.</p>}
+
+                    <h3>25-Level Referral &amp; Sponsor Plan</h3>
+                    <div className="tw">
+                      <table>
+                        <thead><tr><th>Tier / Level</th><th>Rate</th><th>Details</th></tr></thead>
+                        <tbody>
+                          <tr><td>Level 1</td><td>8%</td><td>Direct referral order commission</td></tr>
+                          <tr><td>Levels 2 – 4</td><td>2%</td><td>Tier 2 to 4 network commission</td></tr>
+                          <tr><td>Level 5</td><td>1%</td><td>Tier 5 network commission</td></tr>
+                          <tr><td>Levels 6 – 9</td><td>0.5%</td><td>Tier 6 to 9 network commission</td></tr>
+                          <tr><td>Levels 10 – 25</td><td>0.25%</td><td>Deep network up to 25 levels</td></tr>
+                          <tr><td>Sponsor Benefit</td><td>0.5% / 0.25% / 0.25%</td><td>3-generation monthly sponsor bonus</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
 
@@ -487,7 +502,7 @@ export default function MemberPortalPage({ section = 'member' }) {
                 {section === 'legal' && (
                   <div className="cb">
                     <h3>Legal, Compliance &amp; Technical Terms</h3>
-                    <p><strong>1. Unit &amp; Carry Forward Rule:</strong> Qualifying purchases accumulate towards ₹10,000 units. Excess amounts carry forward automatically.</p>
+                    <p><strong>1. Unit &amp; Carry Forward Rule:</strong> Qualifying purchases accumulate towards ₹5,000 units (20% Profit Sharing). Excess amounts carry forward automatically.</p>
                     <p><strong>2. KYC &amp; PAN Requirement:</strong> Valid PAN and Bank/UPI details are mandatory before payout approval.</p>
                     <p><strong>3. Payout Deductions:</strong> A standard 10% administrative/TDS deduction applies on payout requests; 90% net amount is settled via NEFT/UPI.</p>
                     <p><strong>4. Order Cancellation &amp; Reversal:</strong> Cancelled or returned orders automatically reverse associated unit progress and pending commissions.</p>

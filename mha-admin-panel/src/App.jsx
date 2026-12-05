@@ -14,6 +14,7 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import WebsiteCmsPage from './pages/WebsiteCmsPage.jsx';
 import SupportCenterPage from './pages/SupportCenterPage.jsx';
 import GalleryManagementPage from './pages/GalleryManagementPage.jsx';
+import MlmManagementPage from './pages/MlmManagementPage.jsx';
 
 function RequirePermission({ perms, children }) {
   const admin = getAdminUser();
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="gallery-management" element={<RequirePermission perms={['gallery']}><GalleryManagementPage /></RequirePermission>} />
         <Route path="support-center" element={<RequirePermission perms={['support']}><SupportCenterPage /></RequirePermission>} />
         <Route path="users" element={<RequirePermission perms={['users', 'kyc']}><UsersDataPage /></RequirePermission>} />
+        <Route path="mlm" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage /></RequirePermission>} />
         <Route path="products" element={<RequirePermission perms={['products', 'categories']}><ProductsPage /></RequirePermission>} />
         <Route path="orders" element={<RequirePermission perms={['orders']}><OrdersPage /></RequirePermission>} />
         <Route path="offers" element={<RequirePermission perms={['offers']}><OffersPage /></RequirePermission>} />
