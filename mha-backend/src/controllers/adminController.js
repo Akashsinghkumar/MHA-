@@ -1019,6 +1019,11 @@ export async function adminUpdateSettings(req, res, next) {
 
 export async function adminGetMlmOverview(_req, res, next) {
   try {
+    await prisma.rewardClaim.deleteMany({
+      where: {
+        rewardName: { in: ['Starter Milestone Gift', 'Silver Achiever Bonus'] },
+      },
+    });
     const [
       totalUnits,
       commissionAgg,

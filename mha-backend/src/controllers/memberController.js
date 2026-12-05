@@ -97,6 +97,12 @@ export async function getMySponsorBenefits(req, res, next) {
 
 export async function getMySalaryAndFunds(req, res, next) {
   try {
+    await prisma.rewardClaim.deleteMany({
+      where: {
+        userId: req.user.id,
+        rewardName: { in: ['Starter Milestone Gift', 'Silver Achiever Bonus'] },
+      },
+    });
     const [salaryStatus, salaryRanks, fundProgress, rewardClaims] = await Promise.all([
       evaluateSalaryStatusForUser(req.user.id),
       prisma.salaryRank.findMany({
