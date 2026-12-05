@@ -518,10 +518,10 @@ export default function MemberPortalPage({ section = 'member' }) {
                                   onClick={() => claimRewardTier(
                                     salaryFunds.rewardStatus.nextMilestone.tierLabel,
                                     salaryFunds.rewardStatus.nextMilestone.rewardName,
-                                    'Take'
+                                    'Claim'
                                   )}
                                 >
-                                  Take {salaryFunds.rewardStatus.nextMilestone.rewardName} (Reset to 0)
+                                  Claim {salaryFunds.rewardStatus.nextMilestone.rewardName} (Reset to 0)
                                 </button>
                                 <button
                                   type="button"
@@ -532,12 +532,12 @@ export default function MemberPortalPage({ section = 'member' }) {
                                     'Skip'
                                   )}
                                 >
-                                  Skip &amp; Continue to Next
+                                  Skip (Eligible for Next Tier)
                                 </button>
                               </div>
                             ) : (
                               <p style={{ margin: 0, fontSize: '13px', opacity: 0.8 }}>
-                                Complete {salaryFunds.rewardStatus.nextMilestone.tierLabel} team business with 60:40 ratio to Take or Skip this reward.
+                                Complete {salaryFunds.rewardStatus.nextMilestone.tierLabel} team business with 60:40 ratio to Claim (reset to 0) or Skip (move to next tier).
                               </p>
                             )}
                           </>

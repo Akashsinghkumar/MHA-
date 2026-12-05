@@ -450,7 +450,7 @@ export async function evaluateRewardsStatusForUser(userId, salaryStatus) {
     orderBy: { createdAt: 'desc' },
   });
 
-  const latestTake = claims.find((c) => String(c.action).toLowerCase() === 'take');
+  const latestTake = claims.find((c) => ['take', 'claim'].includes(String(c.action).toLowerCase()));
   const resetAt = latestTake ? latestTake.createdAt : null;
 
   let currentRewardBusiness = Number(salaryStatus?.lifetimeTeamBusiness || 0);

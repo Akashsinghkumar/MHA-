@@ -120,9 +120,16 @@ export async function getMySalaryAndFunds(req, res, next) {
 export async function claimReward(req, res, next) {
   try {
     const actionInput = String(req.body?.action || '').trim().toLowerCase();
-    const action = actionInput === 'skip' ? 'Skip' : actionInput === 'take' ? 'Take' : '';
+    const action =
+      actionInput === 'skip'
+        ? 'Skip'
+        : actionInput === 'claim'
+          ? 'Claim'
+          : actionInput === 'take'
+            ? 'Take'
+            : '';
     if (!action) {
-      throw new AppError('Action must be Take or Skip', 400);
+      throw new AppError('Action must be Claim or Skip', 400);
     }
 
     const salaryStatus = await evaluateSalaryStatusForUser(req.user.id);

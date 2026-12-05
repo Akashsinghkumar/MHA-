@@ -527,7 +527,7 @@ export default function MlmManagementPage({ section = 'units' }) {
                           <td>{new Date(r.createdAt).toLocaleString()}</td>
                           <td><b>{r.tierLabel}</b></td>
                           <td><b>{r.rewardName}</b></td>
-                          <td>{r.action === 'Take' ? 'Take (Reset to 0)' : r.action === 'Skip' ? 'Skip (Continue)' : r.action}</td>
+                          <td>{r.action === 'Take' || r.action === 'Claim' ? `${r.action} (Reset to 0)` : r.action === 'Skip' ? 'Skip (Next Tier)' : r.action}</td>
                           <td><span className="badge">{r.status}</span></td>
                           <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             {canFinance && r.action !== 'Skip' && r.status !== 'Delivered' && (
