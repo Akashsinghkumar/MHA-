@@ -1028,6 +1028,8 @@ export async function adminGetMlmOverview(_req, res, next) {
       recentProfitShares,
       recentSponsorBenefits,
       recentSalaryRanks,
+      fundProgressList,
+      rewardClaims,
     ] = await Promise.all([
       prisma.memberUnit.count(),
       prisma.commission.aggregate({ _sum: { amount: true }, _count: { id: true } }),
@@ -1070,6 +1072,16 @@ export async function adminGetMlmOverview(_req, res, next) {
         orderBy: { createdAt: 'desc' },
         take: 30,
       }),
+      prisma.fundProgress.findMany({
+        include: { user: { select: { name: true, phone: true, referralCode: true } } },
+        orderBy: { updatedAt: 'desc' },
+        take: 50,
+      }),
+      prisma.rewardClaim.findMany({
+        include: { user: { select: { name: true, phone: true, referralCode: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
     ]);
 
     res.json({
@@ -1094,6 +1106,8 @@ export async function adminGetMlmOverview(_req, res, next) {
       recentProfitShares,
       recentSponsorBenefits,
       recentSalaryRanks,
+      fundProgressList,
+      rewardClaims,
     });
   } catch (err) {
     next(err);

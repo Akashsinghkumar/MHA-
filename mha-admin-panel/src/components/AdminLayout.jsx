@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch, getAdminUser, setAdminToken, setAdminUser } from '../api.js';
-import { ADMIN_NAV_ITEMS, hasAdminPermission } from '../permissions.js';
+import { getVisibleNavGroups } from '../permissions.js';
 
 export default function AdminLayout({ onLogout }) {
   const [admin, setAdmin] = useState(() => getAdminUser());
@@ -12,6 +12,8 @@ export default function AdminLayout({ onLogout }) {
       return 'light';
     }
   });
+  const [openGroups, setOpenGroups] = useState({ 'website-cms': true, income: true });
+  const { pathname } = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -41,7 +43,11 @@ export default function AdminLayout({ onLogout }) {
     navigate('/login');
   }
 
-  const visibleNavItems = ADMIN_NAV_ITEMS.filter((item) => hasAdminPermission(admin, item.perms));
+  function toggleGroup(id) {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  const visibleGroups = getVisibleNavGroups(admin);
 
   return (
     <>
@@ -64,18 +70,67 @@ export default function AdminLayout({ onLogout }) {
       <div className="layout">
         <aside className="sidebar">
           <h2>Management</h2>
-          {visibleNavItems.map(({ to, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              style={{ textDecoration: 'none', display: 'block' }}
-              className={({ isActive }) => (isActive ? 'on' : '')}
-            >
-              {({ isActive }) => (
-                <button type="button" className={isActive ? 'on' : ''}>{label}</button>
-              )}
-            </NavLink>
-          ))}
+          {visibleGroups.map((group) => {
+            if (!group.children) {
+              return (
+                <NavLink
+                  key={group.id}
+                  to={group.to}
+                  style={{ textDecoration: 'none', display: 'block' }}
+                  className={({ isActive }) => (isActive ? 'on' : '')}
+                >
+                  {({ isActive }) => (
+                    <button type="button" className={isActive ? 'on' : ''}>{group.label}</button>
+                  )}
+                </NavLink>
+              );
+            }
+
+            const hasActiveChild = group.children.some((c) => pathname === c.to);
+            const isOpen = openGroups[group.id] ?? hasActiveChild;
+
+            return (
+              <div key={group.id} style={{ borderBottom: '1px solid var(--ln)' }}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontWeight: 700,
+                    background: hasActiveChild ? 'var(--sf2)' : 'transparent',
+                    color: hasActiveChild ? 'var(--brand)' : 'var(--ink)',
+                  }}
+                >
+                  <span>{group.label}</span>
+                  <span style={{ fontSize: '11px', opacity: 0.7 }}>{isOpen ? '▾' : '▸'}</span>
+                </button>
+                {isOpen && (
+                  <div style={{ paddingLeft: '12px', background: 'rgba(15, 23, 42, 0.02)' }}>
+                    {group.children.map((child) => (
+                      <NavLink
+                        key={child.to}
+                        to={child.to}
+                        style={{ textDecoration: 'none', display: 'block' }}
+                        className={({ isActive }) => (isActive ? 'on' : '')}
+                      >
+                        {({ isActive }) => (
+                          <button
+                            type="button"
+                            className={isActive ? 'on' : ''}
+                            style={{ fontSize: '13px', padding: '8px 12px' }}
+                          >
+                            • {child.label}
+                          </button>
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </aside>
         <main className="content">
           <Outlet context={{ admin }} />

@@ -20,6 +20,14 @@ const SECTION_META = {
     title: 'Salary Income (17 Ranks — 60:40 Ratio)',
     subtitle: 'Lifetime rank designation with monthly Self/Team business condition and 60:40 leg ratio.',
   },
+  funds: {
+    title: 'Traveling & Funds (Travel / Car / House)',
+    subtitle: 'Member-wise Travelling Fund, Car Fund, and House Fund progress.',
+  },
+  rewards: {
+    title: 'Life Reward Claims',
+    subtitle: 'Lifetime milestone reward claims (Take / Skip) and approval status.',
+  },
 };
 
 export default function MlmManagementPage({ section = 'units' }) {
@@ -334,6 +342,81 @@ export default function MlmManagementPage({ section = 'units' }) {
                   </tr>
                 )) : (
                   <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No salary credits processed yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {data && section === 'funds' && (
+        <>
+          <div className="kpis">
+            <div className="kpi">
+              <div className="l">Members With Fund Progress</div>
+              <div className="v">{data.fundProgressList?.length ?? 0}</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Total Travelling Fund</div>
+              <div className="v">{inr((data.fundProgressList || []).reduce((s, f) => s + Number(f.travellingFund || 0), 0))}</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Total Car Fund</div>
+              <div className="v">{inr((data.fundProgressList || []).reduce((s, f) => s + Number(f.carFund || 0), 0))}</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Total House Fund</div>
+              <div className="v">{inr((data.fundProgressList || []).reduce((s, f) => s + Number(f.houseFund || 0), 0))}</div>
+            </div>
+          </div>
+
+          <h3>Member Fund Progress ({data.fundProgressList?.length ?? 0})</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Member</th><th>Total Business</th><th>Travelling Fund</th><th>Car Fund</th><th>House Fund</th></tr></thead>
+              <tbody>
+                {data.fundProgressList?.length ? data.fundProgressList.map((f) => (
+                  <tr key={f.id}>
+                    <td><b>{f.user?.name || '—'}</b> ({f.user?.referralCode || '—'})</td>
+                    <td>{inr(f.totalBusiness)}</td>
+                    <td><b>{inr(f.travellingFund)}</b></td>
+                    <td><b>{inr(f.carFund)}</b></td>
+                    <td><b>{inr(f.houseFund)}</b></td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={5} style={{ textAlign: 'center', color: '#64748b' }}>No fund progress recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {data && section === 'rewards' && (
+        <>
+          <div className="kpis">
+            <div className="kpi">
+              <div className="l">Total Life Reward Claims</div>
+              <div className="v">{data.rewardClaims?.length ?? 0}</div>
+            </div>
+          </div>
+
+          <h3>Life Reward Claims ({data.rewardClaims?.length ?? 0})</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Member</th><th>Tier</th><th>Reward Name</th><th>Action</th><th>Status</th></tr></thead>
+              <tbody>
+                {data.rewardClaims?.length ? data.rewardClaims.map((r) => (
+                  <tr key={r.id}>
+                    <td>{new Date(r.createdAt).toLocaleDateString()}</td>
+                    <td><b>{r.user?.name || '—'}</b> ({r.user?.referralCode || '—'})</td>
+                    <td><b>{r.tierLabel}</b></td>
+                    <td>{r.rewardName}</td>
+                    <td>{r.action}</td>
+                    <td><span className="badge">{r.status}</span></td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={6} style={{ textAlign: 'center', color: '#64748b' }}>No life reward claims recorded yet.</td></tr>
                 )}
               </tbody>
             </table>

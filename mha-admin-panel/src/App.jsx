@@ -45,6 +45,8 @@ export default function App() {
         <Route path="referral-management" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="referral" /></RequirePermission>} />
         <Route path="sponsor-management" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="sponsor" /></RequirePermission>} />
         <Route path="salary-income" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="salary" /></RequirePermission>} />
+        <Route path="traveling-funds" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="funds" /></RequirePermission>} />
+        <Route path="life-reward" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="rewards" /></RequirePermission>} />
         <Route path="products" element={<RequirePermission perms={['products', 'categories']}><ProductsPage /></RequirePermission>} />
         <Route path="orders" element={<RequirePermission perms={['orders']}><OrdersPage /></RequirePermission>} />
         <Route path="offers" element={<RequirePermission perms={['offers']}><OffersPage /></RequirePermission>} />
