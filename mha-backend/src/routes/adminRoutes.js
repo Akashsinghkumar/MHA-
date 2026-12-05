@@ -38,6 +38,7 @@ import {
   adminGetSettings,
   adminUpdateSettings,
   adminGetMlmOverview,
+  adminRunSalaryClosing,
   adminGetLogs,
   adminListBanners,
   adminCreateBanner,
@@ -114,6 +115,7 @@ router.put('/service-bookings/:id', requirePermission('support'), adminUpdateSer
 router.get('/payouts', requirePermission('finance'), adminListPayouts);
 router.put('/payouts/:id', requirePermission('finance'), adminProcessPayout);
 router.post('/closing', requirePermission('finance'), adminRunClosing);
+router.post('/salary-closing', requirePermission('finance'), adminRunSalaryClosing);
 router.get('/mlm-overview', adminGetMlmOverview);
 
 router.get('/settings', requirePermission('settings'), adminGetSettings);

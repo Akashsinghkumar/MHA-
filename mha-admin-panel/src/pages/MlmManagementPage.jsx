@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../api.js';
+import { apiFetch, getAdminUser } from '../api.js';
 
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 
 export default function MlmManagementPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
+  const [closingBusy, setClosingBusy] = useState(false);
+  const admin = getAdminUser();
+  const canFinance = admin?.role === 'SUPER_ADMIN' || (admin?.permissions || []).includes('*') || (admin?.permissions || []).includes('finance');
 
   async function load() {
     setLoading(true);
@@ -18,6 +22,21 @@ export default function MlmManagementPage() {
       setError(err.message || 'Failed to load Unit & 25-Level Referral data.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function runSalaryClosing() {
+    setClosingBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiFetch('/admin/salary-closing', { method: 'POST', body: JSON.stringify({}) });
+      setMsg(`Salary closing (${res.month}): ${res.creditedCount} members credited (${inr(res.totalCredited)})`);
+      load();
+    } catch (err) {
+      setError(err.message || 'Salary closing failed.');
+    } finally {
+      setClosingBusy(false);
     }
   }
 
@@ -37,6 +56,7 @@ export default function MlmManagementPage() {
       </p>
 
       {error && <div className="err">{error}</div>}
+      {msg && <p style={{ color: 'var(--teal)', fontWeight: 700 }}>{msg}</p>}
       {loading && <p style={{ color: 'var(--mut)', fontSize: '13px' }}>Loading Unit &amp; Referral overview…</p>}
 
       {data && (
@@ -57,6 +77,10 @@ export default function MlmManagementPage() {
             <div className="kpi">
               <div className="l">Sponsor Benefits</div>
               <div className="v">{inr(sum?.totalSponsorBenefits ?? 0)}</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Salary Credited</div>
+              <div className="v">{inr(sum?.totalSalaryCredited ?? 0)}</div>
             </div>
           </div>
 
@@ -149,7 +173,7 @@ export default function MlmManagementPage() {
           </div>
 
           <h3>Recent Profit Sharing Credits ({data.recentProfitShares?.length ?? 0})</h3>
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
             <table>
               <thead><tr><th>Date</th><th>Member</th><th>Period / Type</th><th>Amount</th></tr></thead>
               <tbody>
@@ -162,6 +186,55 @@ export default function MlmManagementPage() {
                   </tr>
                 )) : (
                   <tr><td colSpan={4} style={{ textAlign: 'center', color: '#64748b' }}>No profit sharing credits yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+            <h3 style={{ margin: 0 }}>3. Salary Income: 17-Rank Table (60:40 Team Ratio)</h3>
+            {canFinance && (
+              <button type="button" className="btn teal" disabled={closingBusy} onClick={runSalaryClosing}>
+                {closingBusy ? 'Running Closing…' : 'Run Monthly Salary Closing'}
+              </button>
+            )}
+          </div>
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+            <table>
+              <thead>
+                <tr><th>Rank Business</th><th>Designation</th><th>Monthly Salary</th><th>Monthly Self</th><th>Monthly Team</th></tr>
+              </thead>
+              <tbody>
+                {(cfg?.salaryRankTable || []).map((sr, idx) => (
+                  <tr key={idx}>
+                    <td><b>{sr.rankBusinessLabel}</b></td>
+                    <td><b>{sr.designation}</b></td>
+                    <td><b>{inr(sr.salary)}</b></td>
+                    <td>{inr(sr.monthlySelf)}</td>
+                    <td>{inr(sr.monthlyTeam)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Recent Salary Income Credits ({data.recentSalaryRanks?.length ?? 0})</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Month</th><th>Member</th><th>Designation</th><th>Self / Team</th><th>60:40 Ratio</th><th>Salary</th><th>Status</th></tr></thead>
+              <tbody>
+                {data.recentSalaryRanks?.length ? data.recentSalaryRanks.map((sr) => (
+                  <tr key={sr.id}>
+                    <td>{sr.month}</td>
+                    <td><b>{sr.user?.name || '—'}</b> ({sr.user?.referralCode || '—'})</td>
+                    <td><b>{sr.designation}</b></td>
+                    <td>{inr(sr.monthlySelf)} / {inr(sr.monthlyTeam)}</td>
+                    <td>{sr.ratioQualified ? 'Qualified' : 'Not Qualified'}</td>
+                    <td><b>{inr(sr.salaryAmount)}</b></td>
+                    <td><span className="badge">{sr.status}</span></td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No salary credits processed yet.</td></tr>
                 )}
               </tbody>
             </table>

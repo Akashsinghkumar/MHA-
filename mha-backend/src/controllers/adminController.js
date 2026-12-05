@@ -12,9 +12,11 @@ import {
   LEVEL_COMMISSION_RATES,
   PAYOUT_DEDUCTION_PERCENT,
   PROFIT_SHARE_PERCENT,
+  SALARY_RANKS,
   SPONSOR_GENERATION_RATES,
   UNIT_VALUE_INR,
 } from '../config/constants.js';
+import { runMonthlySalaryClosing } from '../services/mlmService.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -1015,39 +1017,54 @@ export async function adminUpdateSettings(req, res, next) {
 
 export async function adminGetMlmOverview(_req, res, next) {
   try {
-    const [totalUnits, commissionAgg, profitAgg, sponsorAgg, members, recentCommissions, recentProfitShares] =
-      await Promise.all([
-        prisma.memberUnit.count(),
-        prisma.commission.aggregate({ _sum: { amount: true }, _count: { id: true } }),
-        prisma.profitSharing.aggregate({ _sum: { amount: true }, _count: { id: true } }),
-        prisma.sponsorBenefit.aggregate({ _sum: { amount: true }, _count: { id: true } }),
-        prisma.user.findMany({
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            referralCode: true,
-            carryForward: true,
-            referredBy: { select: { name: true, referralCode: true } },
-            _count: { select: { units: true, referrals: true, commissionsEarned: true } },
-          },
-          orderBy: { id: 'desc' },
-          take: 50,
-        }),
-        prisma.commission.findMany({
-          include: {
-            user: { select: { name: true, referralCode: true } },
-            sourceUser: { select: { name: true, referralCode: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 30,
-        }),
-        prisma.profitSharing.findMany({
-          include: { user: { select: { name: true, referralCode: true } } },
-          orderBy: { createdAt: 'desc' },
-          take: 25,
-        }),
-      ]);
+    const [
+      totalUnits,
+      commissionAgg,
+      profitAgg,
+      sponsorAgg,
+      salaryAgg,
+      members,
+      recentCommissions,
+      recentProfitShares,
+      recentSalaryRanks,
+    ] = await Promise.all([
+      prisma.memberUnit.count(),
+      prisma.commission.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+      prisma.profitSharing.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+      prisma.sponsorBenefit.aggregate({ _sum: { amount: true }, _count: { id: true } }),
+      prisma.salaryRank.aggregate({ _sum: { salaryAmount: true }, _count: { id: true } }),
+      prisma.user.findMany({
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          referralCode: true,
+          carryForward: true,
+          referredBy: { select: { name: true, referralCode: true } },
+          _count: { select: { units: true, referrals: true, commissionsEarned: true } },
+        },
+        orderBy: { id: 'desc' },
+        take: 50,
+      }),
+      prisma.commission.findMany({
+        include: {
+          user: { select: { name: true, referralCode: true } },
+          sourceUser: { select: { name: true, referralCode: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+      prisma.profitSharing.findMany({
+        include: { user: { select: { name: true, referralCode: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
+      prisma.salaryRank.findMany({
+        include: { user: { select: { name: true, referralCode: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+    ]);
 
     res.json({
       config: {
@@ -1056,6 +1073,7 @@ export async function adminGetMlmOverview(_req, res, next) {
         payoutDeductionPercent: PAYOUT_DEDUCTION_PERCENT,
         levelRates: LEVEL_COMMISSION_RATES,
         sponsorRates: SPONSOR_GENERATION_RATES,
+        salaryRankTable: SALARY_RANKS,
       },
       summary: {
         totalUnits,
@@ -1063,11 +1081,29 @@ export async function adminGetMlmOverview(_req, res, next) {
         totalCommissionEntries: commissionAgg._count.id || 0,
         totalProfitShared: Number(profitAgg._sum.amount || 0),
         totalSponsorBenefits: Number(sponsorAgg._sum.amount || 0),
+        totalSalaryCredited: Number(salaryAgg._sum.salaryAmount || 0),
       },
       members,
       recentCommissions,
       recentProfitShares,
+      recentSalaryRanks,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminRunSalaryClosing(req, res, next) {
+  try {
+    const month = req.body?.month;
+    const result = await runMonthlySalaryClosing(month);
+    await logAdminAction(
+      req.admin.id,
+      'RUN_SALARY_CLOSING',
+      `Salary closing for ${result.month}: ${result.creditedCount} members credited (₹${result.totalCredited})`,
+      req.ip
+    );
+    res.json(result);
   } catch (err) {
     next(err);
   }

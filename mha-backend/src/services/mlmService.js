@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import {
   LEVEL_COMMISSION_RATES,
   PAYOUT_DEDUCTION_PERCENT,
+  SALARY_RANKS,
   UNIT_VALUE_INR,
 } from '../config/constants.js';
 
@@ -85,4 +86,197 @@ export function calculatePayoutBreakdown(requestedAmount) {
   const deduction = Number(((req * PAYOUT_DEDUCTION_PERCENT) / 100).toFixed(2));
   const net = Number((req - deduction).toFixed(2));
   return { requestedAmount: req, deductionAmount: deduction, netAmount: net };
+}
+
+function getMonthRange(monthStr) {
+  const now = new Date();
+  const target = monthStr && /^\d{4}-\d{2}$/.test(monthStr)
+    ? monthStr
+    : `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const [y, m] = target.split('-').map(Number);
+  const start = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
+  const end = new Date(Date.UTC(y, m, 1, 0, 0, 0));
+  return { month: target, start, end };
+}
+
+async function getLegMemberIds(rootUserId) {
+  const directLegs = await prisma.user.findMany({
+    where: { referredById: rootUserId },
+    select: { id: true },
+  });
+  const legs = [];
+  for (const leg of directLegs) {
+    const ids = new Set([leg.id]);
+    let frontier = [leg.id];
+    for (let depth = 1; depth < 25 && frontier.length > 0; depth++) {
+      const children = await prisma.user.findMany({
+        where: { referredById: { in: frontier } },
+        select: { id: true },
+      });
+      frontier = [];
+      for (const c of children) {
+        if (!ids.has(c.id)) {
+          ids.add(c.id);
+          frontier.push(c.id);
+        }
+      }
+    }
+    legs.push(Array.from(ids));
+  }
+  return legs;
+}
+
+export async function evaluateSalaryStatusForUser(userId, monthStr) {
+  const { month, start, end } = getMonthRange(monthStr);
+  const [legs, selfAgg, prevRanks] = await Promise.all([
+    getLegMemberIds(userId),
+    prisma.order.aggregate({
+      where: {
+        userId,
+        status: { not: 'Cancelled' },
+        paymentStatus: 'Paid',
+        createdAt: { gte: start, lt: end },
+      },
+      _sum: { total: true },
+    }),
+    prisma.salaryRank.findMany({
+      where: { userId },
+      orderBy: { salaryAmount: 'desc' },
+    }),
+  ]);
+
+  let lifetimeTeamBusiness = 0;
+  let monthlyTeam = 0;
+  const lifetimeLegTotals = [];
+  const monthlyLegTotals = [];
+
+  for (const legUserIds of legs) {
+    const [lifeAgg, monAgg] = await Promise.all([
+      prisma.order.aggregate({
+        where: { userId: { in: legUserIds }, status: { not: 'Cancelled' }, paymentStatus: 'Paid' },
+        _sum: { total: true },
+      }),
+      prisma.order.aggregate({
+        where: {
+          userId: { in: legUserIds },
+          status: { not: 'Cancelled' },
+          paymentStatus: 'Paid',
+          createdAt: { gte: start, lt: end },
+        },
+        _sum: { total: true },
+      }),
+    ]);
+    const lTot = Number(lifeAgg._sum.total || 0);
+    const mTot = Number(monAgg._sum.total || 0);
+    lifetimeLegTotals.push(lTot);
+    monthlyLegTotals.push(mTot);
+    lifetimeTeamBusiness += lTot;
+    monthlyTeam += mTot;
+  }
+
+  const monthlySelf = Number(selfAgg._sum.total || 0);
+  const maxLifetimeLeg = lifetimeLegTotals.length ? Math.max(...lifetimeLegTotals) : 0;
+  const maxMonthlyLeg = monthlyLegTotals.length ? Math.max(...monthlyLegTotals) : 0;
+
+  const lifetimeRatioPercent = lifetimeTeamBusiness > 0 ? Number(((maxLifetimeLeg / lifetimeTeamBusiness) * 100).toFixed(1)) : 0;
+  const monthlyRatioPercent = monthlyTeam > 0 ? Number(((maxMonthlyLeg / monthlyTeam) * 100).toFixed(1)) : 0;
+
+  const lifetimeRatioOk = lifetimeTeamBusiness > 0 && lifetimeLegTotals.length >= 2 && maxLifetimeLeg <= lifetimeTeamBusiness * 0.6;
+  const monthlyRatioOk = monthlyTeam > 0 && monthlyLegTotals.length >= 2 && maxMonthlyLeg <= monthlyTeam * 0.6;
+
+  let qualifiedTier = null;
+  for (const tier of SALARY_RANKS) {
+    if (lifetimeTeamBusiness >= tier.rankBusiness && lifetimeRatioOk) {
+      qualifiedTier = tier;
+    }
+  }
+
+  const highestStoredRank = prevRanks[0];
+  let lifetimeTier = qualifiedTier;
+  if (highestStoredRank) {
+    const storedMatch = SALARY_RANKS.find((t) => t.designation === highestStoredRank.designation);
+    if (storedMatch && (!lifetimeTier || storedMatch.rankBusiness > lifetimeTier.rankBusiness)) {
+      lifetimeTier = storedMatch;
+    }
+  }
+
+  const nextRank = lifetimeTier
+    ? SALARY_RANKS.find((t) => t.rankBusiness > lifetimeTier.rankBusiness) || null
+    : SALARY_RANKS[0];
+
+  const hasPriorSalary = prevRanks.length > 0;
+  const alreadyPaidThisMonth = prevRanks.some((r) => r.month === month);
+  let salaryQualified = false;
+  if (lifetimeTier) {
+    if (!hasPriorSalary && qualifiedTier && lifetimeTier.designation === qualifiedTier.designation) {
+      salaryQualified = true;
+    } else {
+      salaryQualified = monthlySelf >= lifetimeTier.monthlySelf && monthlyTeam >= lifetimeTier.monthlyTeam && monthlyRatioOk;
+    }
+  }
+
+  return {
+    month,
+    lifetimeRank: lifetimeTier?.designation || null,
+    rankBusinessTarget: lifetimeTier?.rankBusinessLabel || null,
+    salaryAmount: lifetimeTier?.salary || 0,
+    requiredMonthlySelf: lifetimeTier?.monthlySelf || nextRank?.monthlySelf || 0,
+    requiredMonthlyTeam: lifetimeTier?.monthlyTeam || nextRank?.monthlyTeam || 0,
+    nextRank: nextRank ? { designation: nextRank.designation, rankBusinessLabel: nextRank.rankBusinessLabel, rankBusiness: nextRank.rankBusiness, salary: nextRank.salary } : null,
+    lifetimeTeamBusiness,
+    lifetimeRatioPercent,
+    lifetimeRatioQualified: lifetimeRatioOk,
+    monthlySelf,
+    monthlyTeam,
+    monthlyRatioPercent,
+    monthlyRatioQualified: monthlyRatioOk,
+    salaryQualified,
+    alreadyCreditedThisMonth: alreadyPaidThisMonth,
+  };
+}
+
+export async function runMonthlySalaryClosing(monthStr) {
+  const users = await prisma.user.findMany({
+    where: { isBlocked: false },
+    select: { id: true, name: true },
+  });
+
+  let creditedCount = 0;
+  let totalCredited = 0;
+
+  for (const u of users) {
+    const st = await evaluateSalaryStatusForUser(u.id, monthStr);
+    if (!st.lifetimeRank || !st.salaryQualified || st.alreadyCreditedThisMonth || st.salaryAmount <= 0) {
+      continue;
+    }
+    await prisma.$transaction([
+      prisma.salaryRank.create({
+        data: {
+          userId: u.id,
+          designation: st.lifetimeRank,
+          rankBusiness: st.rankBusinessTarget || '—',
+          monthlySelf: st.monthlySelf,
+          monthlyTeam: st.monthlyTeam,
+          salaryAmount: st.salaryAmount,
+          ratioQualified: true,
+          month: st.month,
+          status: 'Credited',
+        },
+      }),
+      prisma.financialLedger.create({
+        data: {
+          userId: u.id,
+          entryTitle: `Salary Income (${st.lifetimeRank} - ${st.month})`,
+          type: 'Credit',
+          category: 'SalaryIncome',
+          amount: st.salaryAmount,
+          status: 'Approved',
+        },
+      }),
+    ]);
+    creditedCount += 1;
+    totalCredited += st.salaryAmount;
+  }
+
+  return { month: getMonthRange(monthStr).month, creditedCount, totalCredited };
 }

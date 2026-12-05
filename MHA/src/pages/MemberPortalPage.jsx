@@ -389,24 +389,78 @@ export default function MemberPortalPage({ section = 'member' }) {
 
                 {section === 'incomes' && (
                   <>
-                    <h3>Salary Ranks ({salaryFunds?.salaryRanks?.length ?? 0})</h3>
+                    <h3>Salary Income &amp; Rank Tracker ({salaryFunds?.salaryStatus?.month || 'Current Month'})</h3>
+                    {salaryFunds?.salaryStatus ? (
+                      <div className="kp">
+                        <div>
+                          Lifetime Rank
+                          <strong>{salaryFunds.salaryStatus.lifetimeRank || 'Unranked'}</strong>
+                        </div>
+                        <div>
+                          Monthly Salary
+                          <strong>{inr(salaryFunds.salaryStatus.salaryAmount || 0)}</strong>
+                        </div>
+                        <div>
+                          Monthly Self
+                          <strong>
+                            {inr(salaryFunds.salaryStatus.monthlySelf)} / {inr(salaryFunds.salaryStatus.requiredMonthlySelf)}
+                          </strong>
+                        </div>
+                        <div>
+                          Monthly Team
+                          <strong>
+                            {inr(salaryFunds.salaryStatus.monthlyTeam)} / {inr(salaryFunds.salaryStatus.requiredMonthlyTeam)}
+                          </strong>
+                        </div>
+                        <div>
+                          60:40 Ratio Check
+                          <strong>
+                            {salaryFunds.salaryStatus.lifetimeRatioQualified ? 'Qualified' : 'Not Qualified'}
+                            {salaryFunds.salaryStatus.lifetimeTeamBusiness > 0 ? ` (${salaryFunds.salaryStatus.lifetimeRatioPercent}% top leg)` : ''}
+                          </strong>
+                        </div>
+                        <div>
+                          Salary Status
+                          <strong>
+                            {salaryFunds.salaryStatus.alreadyCreditedThisMonth
+                              ? 'Credited'
+                              : salaryFunds.salaryStatus.salaryQualified
+                                ? 'Qualified'
+                                : 'Not Qualified'}
+                          </strong>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {salaryFunds?.salaryStatus?.nextRank && (
+                      <div className="cb">
+                        <p style={{ margin: 0 }}>
+                          <strong>Next Rank Target:</strong> {salaryFunds.salaryStatus.nextRank.designation} ({salaryFunds.salaryStatus.nextRank.rankBusinessLabel} team business with 60:40 ratio → {inr(salaryFunds.salaryStatus.nextRank.salary)}/month).
+                          {' '}Current Lifetime Team Business: <strong>{inr(salaryFunds.salaryStatus.lifetimeTeamBusiness)}</strong>.
+                        </p>
+                      </div>
+                    )}
+
+                    <h3>Salary Credit History ({salaryFunds?.salaryRanks?.length ?? 0})</h3>
                     {salaryFunds?.salaryRanks?.length ? (
                       <div className="tw">
                         <table>
-                          <thead><tr><th>Rank</th><th>Monthly Salary</th><th>Status</th><th>Date</th></tr></thead>
+                          <thead><tr><th>Month</th><th>Designation</th><th>Self / Team</th><th>60:40</th><th>Salary</th><th>Status</th></tr></thead>
                           <tbody>
                             {salaryFunds.salaryRanks.map((sr) => (
                               <tr key={sr.id}>
-                                <td>{sr.rankName || sr.tierLabel || 'Rank'}</td>
-                                <td>{inr(sr.monthlyAmount || sr.amount || 0)}</td>
-                                <td>{sr.status || 'Active'}</td>
-                                <td>{new Date(sr.createdAt).toLocaleDateString()}</td>
+                                <td>{sr.month}</td>
+                                <td>{sr.designation}</td>
+                                <td>{inr(sr.monthlySelf)} / {inr(sr.monthlyTeam)}</td>
+                                <td>{sr.ratioQualified ? 'Qualified' : 'Not Qualified'}</td>
+                                <td>{inr(sr.salaryAmount)}</td>
+                                <td>{sr.status}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
-                    ) : <p>No salary ranks unlocked yet.</p>}
+                    ) : <p>No salary credits recorded yet.</p>}
 
                     <h3>Special Fund Progress</h3>
                     {salaryFunds?.fundProgress ? (

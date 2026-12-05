@@ -23,3 +23,24 @@ export const ADMIN_ROLES = {
   SUPPORT_STAFF: 'SUPPORT_STAFF',
   FINANCE: 'FINANCE',
 };
+
+// 17-tier Salary Income Rank Table (Lifetime rank + Monthly Self/Team + 60:40 ratio)
+export const SALARY_RANKS = [
+  { rankBusinessLabel: '3 L', rankBusiness: 300000, designation: 'Sales Advisor', salary: 2500, monthlySelf: 10000, monthlyTeam: 25000 },
+  { rankBusinessLabel: '6 L', rankBusiness: 600000, designation: 'SR. Sales Advisor', salary: 5000, monthlySelf: 20000, monthlyTeam: 60000 },
+  { rankBusinessLabel: '10 L', rankBusiness: 1000000, designation: 'Sales Organiser', salary: 7500, monthlySelf: 40000, monthlyTeam: 80000 },
+  { rankBusinessLabel: '15 L', rankBusiness: 1500000, designation: 'SR. Sales Organiser', salary: 10000, monthlySelf: 60000, monthlyTeam: 150000 },
+  { rankBusinessLabel: '25 L', rankBusiness: 2500000, designation: 'Sales Development Officer', salary: 20000, monthlySelf: 100000, monthlyTeam: 350000 },
+  { rankBusinessLabel: '35 L', rankBusiness: 3500000, designation: 'SR. Sales Development Officer', salary: 30000, monthlySelf: 200000, monthlyTeam: 600000 },
+  { rankBusinessLabel: '50 L', rankBusiness: 5000000, designation: 'Sales Assistant Manager', salary: 45000, monthlySelf: 300000, monthlyTeam: 1000000 },
+  { rankBusinessLabel: '75 L', rankBusiness: 7500000, designation: 'Sales Manager', salary: 60000, monthlySelf: 600000, monthlyTeam: 1600000 },
+  { rankBusinessLabel: '1 Cr', rankBusiness: 10000000, designation: 'SR. Sales Manager', salary: 80000, monthlySelf: 900000, monthlyTeam: 2500000 },
+  { rankBusinessLabel: '1.25 Cr', rankBusiness: 12500000, designation: 'Area Sales Manager', salary: 100000, monthlySelf: 1200000, monthlyTeam: 4000000 },
+  { rankBusinessLabel: '2.5 Cr', rankBusiness: 25000000, designation: 'SR. Area Sales Manager', salary: 200000, monthlySelf: 2000000, monthlyTeam: 7500000 },
+  { rankBusinessLabel: '4 Cr', rankBusiness: 40000000, designation: 'DIST. Sales Manager', salary: 300000, monthlySelf: 2500000, monthlyTeam: 12500000 },
+  { rankBusinessLabel: '5 Cr', rankBusiness: 50000000, designation: 'Zonal Manager', salary: 400000, monthlySelf: 3500000, monthlyTeam: 20000000 },
+  { rankBusinessLabel: '6 Cr', rankBusiness: 60000000, designation: 'Zonal Head', salary: 500000, monthlySelf: 4500000, monthlyTeam: 30000000 },
+  { rankBusinessLabel: '7.5 Cr', rankBusiness: 75000000, designation: 'Regional Manager', salary: 600000, monthlySelf: 5000000, monthlyTeam: 40000000 },
+  { rankBusinessLabel: '10 Cr', rankBusiness: 100000000, designation: 'Regional Head', salary: 800000, monthlySelf: 6000000, monthlyTeam: 50000000 },
+  { rankBusinessLabel: '15 Cr', rankBusiness: 150000000, designation: 'Development Director', salary: 1000000, monthlySelf: 7500000, monthlyTeam: 60000000 },
+];
