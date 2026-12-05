@@ -118,21 +118,6 @@ export default function MemberPortalPage({ section = 'member' }) {
 
   return (
     <>
-      <nav className="mt" aria-label="Member and business pages">
-        <button type="button" onClick={() => navigate('/shop')}>Shop</button>
-        {SECTIONS.map(([path, label, color]) => (
-          <button
-            key={path}
-            type="button"
-            className={path === `/${section}` ? 'on' : ''}
-            style={{ borderBottomColor: path === `/${section}` ? color : 'transparent' }}
-            onClick={() => navigate(path)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
       <div id="hub">
         <div className="hubw">
           <aside className="sb" aria-label="Pages">
