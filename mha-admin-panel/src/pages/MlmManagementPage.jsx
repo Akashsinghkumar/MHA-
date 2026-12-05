@@ -87,6 +87,21 @@ export default function MlmManagementPage({ section = 'units' }) {
     }
   }
 
+  async function updateRewardStatus(id, status) {
+    setError('');
+    setMsg('');
+    try {
+      await apiFetch(`/admin/rewards/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      });
+      setMsg(`Reward claim #${id} marked as ${status}.`);
+      load();
+    } catch (err) {
+      setError(err.message || 'Failed to update reward claim.');
+    }
+  }
+
   useEffect(() => {
     load();
   }, []);
@@ -442,12 +457,36 @@ export default function MlmManagementPage({ section = 'units' }) {
               <div className="l">Total Life Reward Claims</div>
               <div className="v">{data.rewardClaims?.length ?? 0}</div>
             </div>
+            <div className="kpi">
+              <div className="l">Reward Milestones</div>
+              <div className="v">{cfg?.lifeTimeRewards?.length ?? 17} Tiers</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Rule</div>
+              <div className="v">60:40 (Take / Skip)</div>
+            </div>
+          </div>
+
+          <h3>17-Tier Life Time Rewards Plan (Take = Reset to 0 · Skip = Continue)</h3>
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+            <table>
+              <thead><tr><th>Team Business (60:40)</th><th>Reward</th><th>Amount</th></tr></thead>
+              <tbody>
+                {(cfg?.lifeTimeRewards || []).map((rw, idx) => (
+                  <tr key={idx}>
+                    <td><b>{rw.tierLabel}</b></td>
+                    <td><b>{rw.rewardName}</b></td>
+                    <td>{inr(rw.businessRequired)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <h3>Life Reward Claims ({data.rewardClaims?.length ?? 0})</h3>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Date</th><th>Member</th><th>Tier</th><th>Reward Name</th><th>Action</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Member</th><th>Tier</th><th>Reward Name</th><th>Choice</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 {data.rewardClaims?.length ? data.rewardClaims.map((r) => (
                   <tr key={r.id}>
@@ -457,9 +496,22 @@ export default function MlmManagementPage({ section = 'units' }) {
                     <td>{r.rewardName}</td>
                     <td>{r.action}</td>
                     <td><span className="badge">{r.status}</span></td>
+                    <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {canFinance && r.action === 'Take' && r.status !== 'Delivered' && (
+                        <>
+                          {r.status !== 'Approved' && (
+                            <button type="button" className="btn sm teal" onClick={() => updateRewardStatus(r.id, 'Approved')}>Approve</button>
+                          )}
+                          <button type="button" className="btn sm" onClick={() => updateRewardStatus(r.id, 'Delivered')}>Mark Delivered</button>
+                          {r.status !== 'Rejected' && (
+                            <button type="button" className="btn sm danger" onClick={() => updateRewardStatus(r.id, 'Rejected')}>Reject</button>
+                          )}
+                        </>
+                      )}
+                    </td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={6} style={{ textAlign: 'center', color: '#64748b' }}>No life reward claims recorded yet.</td></tr>
+                  <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No life reward claims recorded yet.</td></tr>
                 )}
               </tbody>
             </table>

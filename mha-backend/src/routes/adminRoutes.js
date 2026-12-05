@@ -40,6 +40,7 @@ import {
   adminGetMlmOverview,
   adminRunSalaryClosing,
   adminRunFundClosing,
+  adminUpdateRewardStatus,
   adminGetLogs,
   adminListBanners,
   adminCreateBanner,
@@ -118,6 +119,7 @@ router.put('/payouts/:id', requirePermission('finance'), adminProcessPayout);
 router.post('/closing', requirePermission('finance'), adminRunClosing);
 router.post('/salary-closing', requirePermission('finance'), adminRunSalaryClosing);
 router.post('/fund-closing', requirePermission('finance'), adminRunFundClosing);
+router.put('/rewards/:id', requirePermission('finance'), adminUpdateRewardStatus);
 router.get('/mlm-overview', adminGetMlmOverview);
 
 router.get('/settings', requirePermission('settings'), adminGetSettings);

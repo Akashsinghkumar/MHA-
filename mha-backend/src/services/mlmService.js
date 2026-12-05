@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import {
   FUND_TIERS,
   LEVEL_COMMISSION_RATES,
+  LIFE_TIME_REWARDS,
   PAYOUT_DEDUCTION_PERCENT,
   SALARY_RANKS,
   UNIT_VALUE_INR,
@@ -440,5 +441,65 @@ export async function runMonthlyFundClosing(monthStr) {
     poolAmountPerFund,
     creditedUsers: statuses.length,
     totalDistributed: Number(totalDistributed.toFixed(2)),
+  };
+}
+
+export async function evaluateRewardsStatusForUser(userId, salaryStatus) {
+  const claims = await prisma.rewardClaim.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const latestTake = claims.find((c) => String(c.action).toLowerCase() === 'take');
+  const resetAt = latestTake ? latestTake.createdAt : null;
+
+  let currentRewardBusiness = Number(salaryStatus?.lifetimeTeamBusiness || 0);
+  let ratioQualified = Boolean(salaryStatus?.lifetimeRatioQualified);
+
+  if (resetAt) {
+    const legs = await getLegMemberIds(userId);
+    let totalAfterReset = 0;
+    const legTotals = [];
+    for (const legUserIds of legs) {
+      const agg = await prisma.order.aggregate({
+        where: {
+          userId: { in: legUserIds },
+          status: { not: 'Cancelled' },
+          paymentStatus: 'Paid',
+          createdAt: { gt: resetAt },
+        },
+        _sum: { total: true },
+      });
+      const tot = Number(agg._sum.total || 0);
+      legTotals.push(tot);
+      totalAfterReset += tot;
+    }
+    const maxLeg = legTotals.length ? Math.max(...legTotals) : 0;
+    currentRewardBusiness = totalAfterReset;
+    ratioQualified = totalAfterReset > 0 && legTotals.length >= 2 && maxLeg <= totalAfterReset * 0.6;
+  }
+
+  const skippedSinceReset = new Set(
+    claims
+      .filter((c) => String(c.action).toLowerCase() === 'skip' && (!resetAt || c.createdAt > resetAt))
+      .map((c) => c.tierLabel)
+  );
+
+  let nextEligibleReward = null;
+  for (const tier of LIFE_TIME_REWARDS) {
+    if (skippedSinceReset.has(tier.tierLabel)) continue;
+    nextEligibleReward = {
+      ...tier,
+      eligible: ratioQualified && currentRewardBusiness >= tier.businessRequired,
+      progressPercent: Math.min(100, Math.round((currentRewardBusiness / tier.businessRequired) * 100)),
+    };
+    break;
+  }
+
+  return {
+    currentRewardBusiness,
+    ratioQualified,
+    resetAt,
+    nextMilestone: nextEligibleReward,
   };
 }

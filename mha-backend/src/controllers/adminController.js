@@ -11,6 +11,7 @@ import { verifyFirebaseIdToken } from '../services/firebaseAuthService.js';
 import {
   FUND_TIERS,
   LEVEL_COMMISSION_RATES,
+  LIFE_TIME_REWARDS,
   PAYOUT_DEDUCTION_PERCENT,
   PROFIT_SHARE_PERCENT,
   SALARY_RANKS,
@@ -1094,6 +1095,7 @@ export async function adminGetMlmOverview(_req, res, next) {
         sponsorRates: SPONSOR_GENERATION_RATES,
         salaryRankTable: SALARY_RANKS,
         fundTiers: FUND_TIERS,
+        lifeTimeRewards: LIFE_TIME_REWARDS,
       },
       summary: {
         totalUnits,
@@ -1143,6 +1145,32 @@ export async function adminRunFundClosing(req, res, next) {
       req.ip
     );
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminUpdateRewardStatus(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const { status } = req.body;
+    if (!['Approved', 'Delivered', 'Rejected'].includes(status)) {
+      throw new AppError('Status must be Approved, Delivered, or Rejected', 400);
+    }
+    const existing = await prisma.rewardClaim.findUnique({ where: { id } });
+    if (!existing) throw new AppError('Reward claim not found', 404);
+
+    const updated = await prisma.rewardClaim.update({
+      where: { id },
+      data: { status },
+    });
+    await logAdminAction(
+      req.admin.id,
+      'UPDATE_REWARD_CLAIM',
+      `Reward #${id} (${existing.tierLabel} - ${existing.rewardName}) -> ${status}`,
+      req.ip
+    );
+    res.json({ claim: updated });
   } catch (err) {
     next(err);
   }

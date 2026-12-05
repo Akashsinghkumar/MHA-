@@ -75,3 +75,24 @@ export const FUND_TIERS = [
     receivesFrom: 'House + Car + Travelling Fund',
   },
 ];
+
+// 17-tier Life Time Rewards (60:40 basis; Take resets count to 0, Skip continues)
+export const LIFE_TIME_REWARDS = [
+  { tierLabel: '3 L', businessRequired: 300000, rewardName: 'Mixer' },
+  { tierLabel: '6 L', businessRequired: 600000, rewardName: 'Gas Stove' },
+  { tierLabel: '10 L', businessRequired: 1000000, rewardName: 'Trolley' },
+  { tierLabel: '15 L', businessRequired: 1500000, rewardName: 'Tab' },
+  { tierLabel: '25 L', businessRequired: 2500000, rewardName: 'LED 32"' },
+  { tierLabel: '35 L', businessRequired: 3500000, rewardName: 'Sofa Set' },
+  { tierLabel: '50 L', businessRequired: 5000000, rewardName: 'Big Sofa Set' },
+  { tierLabel: '75 L', businessRequired: 7500000, rewardName: 'Bike DP 60k' },
+  { tierLabel: '1 Cr', businessRequired: 10000000, rewardName: 'Bullet DP 80k' },
+  { tierLabel: '1.25 Cr', businessRequired: 12500000, rewardName: 'Car DP 1 Lakh' },
+  { tierLabel: '2.5 Cr', businessRequired: 25000000, rewardName: 'Car DP 2 Lakh' },
+  { tierLabel: '4 Cr', businessRequired: 40000000, rewardName: 'Car DP 3 Lakh' },
+  { tierLabel: '5 Cr', businessRequired: 50000000, rewardName: 'Car DP 4 Lakh' },
+  { tierLabel: '6 Cr', businessRequired: 60000000, rewardName: '5 Lakh Cash' },
+  { tierLabel: '7.5 Cr', businessRequired: 75000000, rewardName: '7.5 Lakh Cash' },
+  { tierLabel: '10 Cr', businessRequired: 100000000, rewardName: '10 Lakh Cash' },
+  { tierLabel: '15 Cr', businessRequired: 150000000, rewardName: '15 Lakh Cash' },
+];

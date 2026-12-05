@@ -1,6 +1,12 @@
 import prisma from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { buildFundStatusFromSalary, calculatePayoutBreakdown, evaluateSalaryStatusForUser } from '../services/mlmService.js';
+import {
+  buildFundStatusFromSalary,
+  calculatePayoutBreakdown,
+  evaluateRewardsStatusForUser,
+  evaluateSalaryStatusForUser,
+} from '../services/mlmService.js';
+import { LIFE_TIME_REWARDS } from '../config/constants.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
 
 export async function getMyUnits(req, res, next) {
@@ -104,7 +110,8 @@ export async function getMySalaryAndFunds(req, res, next) {
       }),
     ]);
     const fundStatus = buildFundStatusFromSalary(salaryStatus);
-    res.json({ salaryStatus, fundStatus, salaryRanks, fundProgress, rewardClaims });
+    const rewardStatus = await evaluateRewardsStatusForUser(req.user.id, salaryStatus);
+    res.json({ salaryStatus, fundStatus, rewardStatus, salaryRanks, fundProgress, rewardClaims });
   } catch (err) {
     next(err);
   }
@@ -112,13 +119,37 @@ export async function getMySalaryAndFunds(req, res, next) {
 
 export async function claimReward(req, res, next) {
   try {
-    const { tierLabel, rewardName, action } = req.body;
+    const actionInput = String(req.body?.action || '').trim().toLowerCase();
+    const action = actionInput === 'skip' ? 'Skip' : actionInput === 'take' ? 'Take' : '';
+    if (!action) {
+      throw new AppError('Action must be Take or Skip', 400);
+    }
+
+    const salaryStatus = await evaluateSalaryStatusForUser(req.user.id);
+    const rewardStatus = await evaluateRewardsStatusForUser(req.user.id, salaryStatus);
+    const nextTier = rewardStatus.nextMilestone;
+
+    if (!nextTier || !nextTier.eligible) {
+      throw new AppError(
+        'You have not yet met the required 60:40 team business for this Life Time Reward milestone.',
+        400
+      );
+    }
+
+    const tierLabel = req.body?.tierLabel || nextTier.tierLabel;
+    const rewardName = req.body?.rewardName || nextTier.rewardName;
+    const validTier = LIFE_TIME_REWARDS.find((t) => t.tierLabel === tierLabel);
+    if (!validTier) {
+      throw new AppError('Invalid reward milestone tier', 400);
+    }
+
     const claim = await prisma.rewardClaim.create({
       data: {
         userId: req.user.id,
-        tierLabel,
-        rewardName,
+        tierLabel: validTier.tierLabel,
+        rewardName: validTier.rewardName,
         action,
+        status: action === 'Skip' ? 'Skipped' : 'Pending',
       },
     });
     res.status(201).json({ claim });

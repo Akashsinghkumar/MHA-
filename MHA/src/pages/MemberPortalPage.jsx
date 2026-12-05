@@ -496,23 +496,61 @@ export default function MemberPortalPage({ section = 'member' }) {
                       <div>House Fund Earned<strong>{inr(salaryFunds?.fundProgress?.houseFund ?? 0)}</strong></div>
                     </div>
 
-                    <div className="cb">
-                      <h3>Reward Claims</h3>
-                      <p>Eligible milestone rewards can be claimed directly from here.</p>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <button type="button" className="mb" onClick={() => claimRewardTier('Tier 1', 'Starter Milestone Gift', 'Claimed')}>
-                          Claim Starter Milestone
-                        </button>
-                        <button type="button" className="mb o" onClick={() => claimRewardTier('Tier 2', 'Silver Achiever Bonus', 'Claimed')}>
-                          Claim Silver Bonus
-                        </button>
+                    <h3>Life Time Rewards (60:40 Basis)</h3>
+                    {salaryFunds?.rewardStatus && (
+                      <div className="cb">
+                        <p style={{ margin: '0 0 8px' }}>
+                          <strong>Current Reward Business:</strong> {inr(salaryFunds.rewardStatus.currentRewardBusiness)}
+                          {' '}({salaryFunds.rewardStatus.ratioQualified ? '60:40 Qualified' : '60:40 Not Qualified'})
+                          {salaryFunds.rewardStatus.resetAt ? ` · Counted since ${new Date(salaryFunds.rewardStatus.resetAt).toLocaleDateString()}` : ''}
+                        </p>
+                        {salaryFunds.rewardStatus.nextMilestone ? (
+                          <>
+                            <p style={{ margin: '0 0 10px' }}>
+                              <strong>Next Milestone:</strong> {salaryFunds.rewardStatus.nextMilestone.tierLabel} → <strong>{salaryFunds.rewardStatus.nextMilestone.rewardName}</strong>
+                              {' '}({salaryFunds.rewardStatus.nextMilestone.progressPercent}% reached)
+                            </p>
+                            {salaryFunds.rewardStatus.nextMilestone.eligible ? (
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="mb"
+                                  onClick={() => claimRewardTier(
+                                    salaryFunds.rewardStatus.nextMilestone.tierLabel,
+                                    salaryFunds.rewardStatus.nextMilestone.rewardName,
+                                    'Take'
+                                  )}
+                                >
+                                  Take {salaryFunds.rewardStatus.nextMilestone.rewardName} (Reset to 0)
+                                </button>
+                                <button
+                                  type="button"
+                                  className="mb o"
+                                  onClick={() => claimRewardTier(
+                                    salaryFunds.rewardStatus.nextMilestone.tierLabel,
+                                    salaryFunds.rewardStatus.nextMilestone.rewardName,
+                                    'Skip'
+                                  )}
+                                >
+                                  Skip &amp; Continue to Next
+                                </button>
+                              </div>
+                            ) : (
+                              <p style={{ margin: 0, fontSize: '13px', opacity: 0.8 }}>
+                                Complete {salaryFunds.rewardStatus.nextMilestone.tierLabel} team business with 60:40 ratio to Take or Skip this reward.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p style={{ margin: 0 }}>All 17 Life Time Reward tiers completed!</p>
+                        )}
                       </div>
-                    </div>
+                    )}
 
                     {salaryFunds?.rewardClaims?.length > 0 && (
                       <div className="tw">
                         <table>
-                          <thead><tr><th>Date</th><th>Tier</th><th>Reward</th><th>Action</th></tr></thead>
+                          <thead><tr><th>Date</th><th>Milestone</th><th>Reward</th><th>Choice</th><th>Status</th></tr></thead>
                           <tbody>
                             {salaryFunds.rewardClaims.map((rc) => (
                               <tr key={rc.id}>
@@ -520,6 +558,7 @@ export default function MemberPortalPage({ section = 'member' }) {
                                 <td>{rc.tierLabel}</td>
                                 <td>{rc.rewardName}</td>
                                 <td>{rc.action}</td>
+                                <td>{rc.status}</td>
                               </tr>
                             ))}
                           </tbody>
