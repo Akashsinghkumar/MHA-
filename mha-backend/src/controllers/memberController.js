@@ -8,6 +8,12 @@ import {
 } from '../services/mlmService.js';
 import { LIFE_TIME_REWARDS } from '../config/constants.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
+import {
+  validateAadhaar12,
+  validateBankOrUpi,
+  validatePanNumber,
+  verifyIfscLive,
+} from '../services/kycValidationService.js';
 
 export async function getMyUnits(req, res, next) {
   try {
@@ -250,17 +256,37 @@ export async function getMyPayouts(req, res, next) {
   }
 }
 
+export async function checkIfscCode(req, res, next) {
+  try {
+    const info = await verifyIfscLive(req.params.ifsc);
+    res.json(info);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function submitKyc(req, res, next) {
   try {
-    const { fullName, panNumber, bankOrUpi, ifscCode, aadhaarLast4 } = req.body;
-    const cleanPan = String(panNumber || '').trim().toUpperCase();
-    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
-      throw new AppError('Enter a valid 10-character PAN number (e.g. ABCDE1234F)', 400);
+    const { fullName, panNumber, bankOrUpi, ifscCode, aadhaarNumber, aadhaarLast4 } = req.body;
+    const cleanPan = validatePanNumber(panNumber);
+
+    const duplicatePan = await prisma.kycDocument.findFirst({
+      where: {
+        panNumber: cleanPan,
+        userId: { not: req.user.id },
+        status: { not: 'Rejected' },
+      },
+      select: { id: true },
+    });
+    if (duplicatePan) {
+      throw new AppError('This PAN number is already linked to another member KYC.', 409);
     }
-    const cleanAadhaar = String(aadhaarLast4 || '').trim();
-    if (cleanAadhaar && !/^\d{4}$/.test(cleanAadhaar)) {
-      throw new AppError('Aadhaar must be the last 4 digits only', 400);
-    }
+
+    const { aadhaarLast4: verifiedLast4 } = validateAadhaar12(aadhaarNumber || aadhaarLast4);
+    const { bankOrUpi: cleanBankOrUpi, ifscCode: verifiedIfsc, ifscInfo } = await validateBankOrUpi(
+      bankOrUpi,
+      ifscCode
+    );
 
     const docFile = req.files?.document?.[0] || req.file || null;
     const bankFile = req.files?.bankProof?.[0] || null;
@@ -275,9 +301,9 @@ export async function submitKyc(req, res, next) {
           userId: req.user.id,
           fullName: String(fullName || req.user.name || 'Member').trim(),
           panNumber: cleanPan,
-          aadhaarLast4: cleanAadhaar || null,
-          bankOrUpi: String(bankOrUpi || '').trim(),
-          ifscCode: ifscCode ? String(ifscCode).trim().toUpperCase() : null,
+          aadhaarLast4: verifiedLast4,
+          bankOrUpi: cleanBankOrUpi,
+          ifscCode: verifiedIfsc,
           docUrl,
           bankProofUrl,
           status: 'Pending',
@@ -290,7 +316,7 @@ export async function submitKyc(req, res, next) {
       return created;
     });
 
-    res.status(201).json({ kyc });
+    res.status(201).json({ kyc, bankInfo: ifscInfo });
   } catch (err) {
     next(err);
   }

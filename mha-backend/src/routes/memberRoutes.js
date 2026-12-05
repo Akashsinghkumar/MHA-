@@ -10,6 +10,7 @@ import {
   getMyLedger,
   requestPayout,
   getMyPayouts,
+  checkIfscCode,
   submitKyc,
 } from '../controllers/memberController.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -28,6 +29,7 @@ router.post('/rewards/claim', claimReward);
 router.get('/ledger', getMyLedger);
 router.post('/payout', requestPayout);
 router.get('/payouts', getMyPayouts);
+router.get('/verify-ifsc/:ifsc', checkIfscCode);
 router.post(
   '/kyc',
   upload.fields([

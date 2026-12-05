@@ -27,9 +27,11 @@ export default function MemberPortalPage({ section = 'member' }) {
   const [payouts, setPayouts] = useState([]);
   const [payoutAmt, setPayoutAmt] = useState(1000);
   const [pan, setPan] = useState('');
-  const [aadhaarLast4, setAadhaarLast4] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [bankOrUpi, setBankOrUpi] = useState('');
   const [ifscCode, setIfscCode] = useState('');
+  const [ifscInfo, setIfscInfo] = useState(null);
+  const [ifscError, setIfscError] = useState('');
   const [kycConsent, setKycConsent] = useState(false);
 
   async function loadMember() {
@@ -73,26 +75,62 @@ export default function MemberPortalPage({ section = 'member' }) {
 
   useEffect(() => { loadMember(); }, [user]);
 
+  useEffect(() => {
+    const clean = ifscCode.trim().toUpperCase();
+    if (clean.length !== 11) {
+      setIfscInfo(null);
+      setIfscError('');
+      return;
+    }
+    let active = true;
+    apiFetch(`/member/verify-ifsc/${encodeURIComponent(clean)}`)
+      .then((res) => {
+        if (!active) return;
+        setIfscInfo(res);
+        setIfscError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setIfscInfo(null);
+        setIfscError(err.message || 'Invalid IFSC code');
+      });
+    return () => { active = false; };
+  }, [ifscCode]);
+
   async function submitKyc(e) {
     e.preventDefault();
     if (!kycConsent) {
       toast('Please confirm the KYC declaration checkbox');
       return;
     }
+    if (!/^\d{12}$/.test(aadhaarNumber.trim())) {
+      toast('Please enter a valid 12-digit Aadhaar number');
+      return;
+    }
+    if (!bankOrUpi.includes('@') && ifscCode.trim().length !== 11) {
+      toast('11-character IFSC Code is required for Bank Account');
+      return;
+    }
     try {
       const fd = new FormData(e.target);
       fd.set('fullName', user?.name || 'Member');
       fd.set('panNumber', pan.trim().toUpperCase());
+      fd.set('aadhaarNumber', aadhaarNumber.trim());
       fd.set('bankOrUpi', bankOrUpi.trim());
       if (ifscCode.trim()) fd.set('ifscCode', ifscCode.trim().toUpperCase());
-      if (aadhaarLast4.trim()) fd.set('aadhaarLast4', aadhaarLast4.trim());
       await apiFetch('/member/kyc', {
         method: 'POST',
         body: fd,
       });
       setUser((prev) => (prev ? { ...prev, kycStatus: 'Submitted' } : prev));
+      setPan('');
+      setAadhaarNumber('');
+      setBankOrUpi('');
+      setIfscCode('');
+      setIfscInfo(null);
+      setIfscError('');
       e.target.reset();
-      toast('KYC submitted for admin verification');
+      toast('KYC verified & submitted for admin approval');
     } catch (err) {
       toast(err.message);
     }
@@ -213,14 +251,39 @@ export default function MemberPortalPage({ section = 'member' }) {
                         <label>PAN Number (10 chars)
                           <input className="f" value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} maxLength={10} required placeholder="e.g. ABCDE1234F" />
                         </label>
-                        <label>Aadhaar Last 4 Digits (Optional)
-                          <input className="f" value={aadhaarLast4} onChange={(e) => setAadhaarLast4(e.target.value.replace(/\D/g, '').slice(0, 4))} maxLength={4} placeholder="e.g. 1234" />
+                        <label>Aadhaar Number (12 Digits, Compulsory)
+                          <input
+                            className="f"
+                            value={aadhaarNumber}
+                            onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                            minLength={12}
+                            maxLength={12}
+                            required
+                            placeholder="Enter 12-digit Aadhaar number"
+                          />
                         </label>
                         <label>Bank Account Number or UPI ID
-                          <input className="f" value={bankOrUpi} onChange={(e) => setBankOrUpi(e.target.value)} required placeholder="Account number or name@upi" />
+                          <input className="f" value={bankOrUpi} onChange={(e) => setBankOrUpi(e.target.value)} required placeholder="9-18 digit Account no. or name@upi" />
                         </label>
-                        <label>IFSC Code (for Bank Account)
-                          <input className="f" value={ifscCode} onChange={(e) => setIfscCode(e.target.value.toUpperCase())} maxLength={11} placeholder="e.g. SBIN0001234" />
+                        <label>IFSC Code {bankOrUpi.includes('@') ? '(Optional for UPI)' : '(Required for Bank Account)'}
+                          <input
+                            className="f"
+                            value={ifscCode}
+                            onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                            maxLength={11}
+                            required={!bankOrUpi.includes('@')}
+                            placeholder="e.g. SBIN0001234"
+                          />
+                          {ifscInfo?.bank && (
+                            <small style={{ color: '#15803d', fontWeight: 600, display: 'block', marginTop: '4px' }}>
+                              ✓ {ifscInfo.bank}{ifscInfo.branch ? ` — ${ifscInfo.branch}` : ''}
+                            </small>
+                          )}
+                          {ifscError && (
+                            <small style={{ color: '#dc2626', fontWeight: 600, display: 'block', marginTop: '4px' }}>
+                              {ifscError}
+                            </small>
+                          )}
                         </label>
                         <label>Upload PAN / ID Proof (JPG, PNG, PDF)
                           <input className="f" name="document" type="file" accept="image/*,.pdf" required />
