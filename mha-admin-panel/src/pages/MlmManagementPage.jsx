@@ -36,6 +36,7 @@ export default function MlmManagementPage({ section = 'units' }) {
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
   const [closingBusy, setClosingBusy] = useState(false);
+  const [selectedRewardMember, setSelectedRewardMember] = useState(null);
   const admin = getAdminUser();
   const canFinance =
     admin?.role === 'SUPER_ADMIN' ||
@@ -450,74 +451,137 @@ export default function MlmManagementPage({ section = 'units' }) {
         </>
       )}
 
-      {data && section === 'rewards' && (
-        <>
-          <div className="kpis">
-            <div className="kpi">
-              <div className="l">Total Life Reward Claims</div>
-              <div className="v">{data.rewardClaims?.length ?? 0}</div>
-            </div>
-            <div className="kpi">
-              <div className="l">Reward Milestones</div>
-              <div className="v">{cfg?.lifeTimeRewards?.length ?? 17} Tiers</div>
-            </div>
-            <div className="kpi">
-              <div className="l">Rule</div>
-              <div className="v">60:40 (Take / Skip)</div>
-            </div>
-          </div>
+      {data && section === 'rewards' && (() => {
+        const claims = data.rewardClaims || [];
+        const groupedMap = new Map();
+        for (const c of claims) {
+          const uid = c.userId || c.user?.referralCode || c.id;
+          if (!groupedMap.has(uid)) {
+            groupedMap.set(uid, {
+              userId: uid,
+              user: c.user,
+              claims: [],
+              latest: c,
+            });
+          }
+          groupedMap.get(uid).claims.push(c);
+        }
+        const memberRows = Array.from(groupedMap.values());
+        const activeDetail = selectedRewardMember
+          ? memberRows.find((m) => m.userId === selectedRewardMember.userId) || null
+          : null;
 
-          <h3>17-Tier Life Time Rewards Plan (Take = Reset to 0 · Skip = Continue)</h3>
-          <div className="table-wrap" style={{ marginBottom: '18px' }}>
-            <table>
-              <thead><tr><th>Team Business (60:40)</th><th>Reward</th><th>Amount</th></tr></thead>
-              <tbody>
-                {(cfg?.lifeTimeRewards || []).map((rw, idx) => (
-                  <tr key={idx}>
-                    <td><b>{rw.tierLabel}</b></td>
-                    <td><b>{rw.rewardName}</b></td>
-                    <td>{inr(rw.businessRequired)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        return (
+          <>
+            <div className="kpis">
+              <div className="kpi">
+                <div className="l">Members With Rewards</div>
+                <div className="v">{memberRows.length}</div>
+              </div>
+              <div className="kpi">
+                <div className="l">Total Claims</div>
+                <div className="v">{claims.length}</div>
+              </div>
+              <div className="kpi">
+                <div className="l">Reward Milestones</div>
+                <div className="v">{cfg?.lifeTimeRewards?.length ?? 17} Tiers</div>
+              </div>
+              <div className="kpi">
+                <div className="l">Rule</div>
+                <div className="v">60:40 (Take / Skip)</div>
+              </div>
+            </div>
 
-          <h3>Life Reward Claims ({data.rewardClaims?.length ?? 0})</h3>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Date</th><th>Member</th><th>Tier</th><th>Reward Name</th><th>Choice</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody>
-                {data.rewardClaims?.length ? data.rewardClaims.map((r) => (
-                  <tr key={r.id}>
-                    <td>{new Date(r.createdAt).toLocaleDateString()}</td>
-                    <td><b>{r.user?.name || '—'}</b> ({r.user?.referralCode || '—'})</td>
-                    <td><b>{r.tierLabel}</b></td>
-                    <td>{r.rewardName}</td>
-                    <td>{r.action}</td>
-                    <td><span className="badge">{r.status}</span></td>
-                    <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {canFinance && r.action === 'Take' && r.status !== 'Delivered' && (
-                        <>
-                          {r.status !== 'Approved' && (
-                            <button type="button" className="btn sm teal" onClick={() => updateRewardStatus(r.id, 'Approved')}>Approve</button>
-                          )}
-                          <button type="button" className="btn sm" onClick={() => updateRewardStatus(r.id, 'Delivered')}>Mark Delivered</button>
-                          {r.status !== 'Rejected' && (
-                            <button type="button" className="btn sm danger" onClick={() => updateRewardStatus(r.id, 'Rejected')}>Reject</button>
-                          )}
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                )) : (
-                  <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No life reward claims recorded yet.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+            <h3>17-Tier Life Time Rewards Plan (Take = Reset to 0 · Skip = Continue)</h3>
+            <div className="table-wrap" style={{ marginBottom: '18px' }}>
+              <table>
+                <thead><tr><th>Team Business (60:40)</th><th>Reward</th><th>Amount</th></tr></thead>
+                <tbody>
+                  {(cfg?.lifeTimeRewards || []).map((rw, idx) => (
+                    <tr key={idx}>
+                      <td><b>{rw.tierLabel}</b></td>
+                      <td><b>{rw.rewardName}</b></td>
+                      <td>{inr(rw.businessRequired)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {activeDetail && (
+              <div className="card-box" style={{ borderColor: 'var(--teal)', marginBottom: '18px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h4 style={{ margin: 0, color: 'var(--teal)' }}>
+                    Reward History — {activeDetail.user?.name || 'Member'} ({activeDetail.user?.referralCode || '—'})
+                  </h4>
+                  <button type="button" className="btn sm ghost" onClick={() => setSelectedRewardMember(null)}>
+                    Close
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Date</th><th>Tier</th><th>Reward Name</th><th>Choice</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                      {activeDetail.claims.map((r) => (
+                        <tr key={r.id}>
+                          <td>{new Date(r.createdAt).toLocaleString()}</td>
+                          <td><b>{r.tierLabel}</b></td>
+                          <td><b>{r.rewardName}</b></td>
+                          <td>{r.action === 'Take' ? 'Take (Reset to 0)' : r.action === 'Skip' ? 'Skip (Continue)' : r.action}</td>
+                          <td><span className="badge">{r.status}</span></td>
+                          <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {canFinance && r.action !== 'Skip' && r.status !== 'Delivered' && (
+                              <>
+                                {r.status !== 'Approved' && (
+                                  <button type="button" className="btn sm teal" onClick={() => updateRewardStatus(r.id, 'Approved')}>Approve</button>
+                                )}
+                                <button type="button" className="btn sm" onClick={() => updateRewardStatus(r.id, 'Delivered')}>Mark Delivered</button>
+                                {r.status !== 'Rejected' && (
+                                  <button type="button" className="btn sm danger" onClick={() => updateRewardStatus(r.id, 'Rejected')}>Reject</button>
+                                )}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <h3>Member Life Rewards ({memberRows.length})</h3>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Member</th><th>Current Tier</th><th>Reward Name</th><th>Tiers Covered</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  {memberRows.length ? memberRows.map((m) => (
+                    <tr key={m.userId}>
+                      <td>{new Date(m.latest.createdAt).toLocaleDateString()}</td>
+                      <td><b>{m.user?.name || '—'}</b> ({m.user?.referralCode || '—'})</td>
+                      <td><b>{m.latest.tierLabel}</b></td>
+                      <td><b>{m.latest.rewardName}</b></td>
+                      <td>{m.claims.length} {m.claims.length === 1 ? 'tier' : 'tiers'}</td>
+                      <td><span className="badge">{m.latest.status}</span></td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn sm teal"
+                          onClick={() => setSelectedRewardMember(m)}
+                        >
+                          View ({m.claims.length})
+                        </button>
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No life reward claims recorded yet.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        );
+      })()}
     </>
   );
 }
