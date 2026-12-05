@@ -1,6 +1,6 @@
 import prisma from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { calculatePayoutBreakdown, evaluateSalaryStatusForUser } from '../services/mlmService.js';
+import { buildFundStatusFromSalary, calculatePayoutBreakdown, evaluateSalaryStatusForUser } from '../services/mlmService.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
 
 export async function getMyUnits(req, res, next) {
@@ -103,7 +103,8 @@ export async function getMySalaryAndFunds(req, res, next) {
         orderBy: { createdAt: 'desc' },
       }),
     ]);
-    res.json({ salaryStatus, salaryRanks, fundProgress, rewardClaims });
+    const fundStatus = buildFundStatusFromSalary(salaryStatus);
+    res.json({ salaryStatus, fundStatus, salaryRanks, fundProgress, rewardClaims });
   } catch (err) {
     next(err);
   }

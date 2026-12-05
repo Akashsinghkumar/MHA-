@@ -462,14 +462,39 @@ export default function MemberPortalPage({ section = 'member' }) {
                       </div>
                     ) : <p>No salary credits recorded yet.</p>}
 
-                    <h3>Special Fund Progress</h3>
-                    {salaryFunds?.fundProgress ? (
-                      <div className="kp">
-                        <div>Travel Fund<strong>{inr(salaryFunds.fundProgress.travelFund ?? 0)}</strong></div>
-                        <div>Car Fund<strong>{inr(salaryFunds.fundProgress.carFund ?? 0)}</strong></div>
-                        <div>House Fund<strong>{inr(salaryFunds.fundProgress.houseFund ?? 0)}</strong></div>
-                      </div>
-                    ) : <p>No special fund balances accumulated yet.</p>}
+                    <h3>Travelling, Car &amp; House Funds (60:40 Ratio · Cumulative)</h3>
+                    {salaryFunds?.fundStatus && (
+                      <>
+                        <div className="kp">
+                          <div>
+                            Travelling Fund (75L)
+                            <strong>{salaryFunds.fundStatus.travellingQualified ? 'Qualified (0.25%)' : `${salaryFunds.fundStatus.tiers?.[0]?.progressPercent ?? 0}%`}</strong>
+                          </div>
+                          <div>
+                            Car Fund (1 Cr)
+                            <strong>{salaryFunds.fundStatus.carQualified ? 'Qualified (0.50%)' : `${salaryFunds.fundStatus.tiers?.[1]?.progressPercent ?? 0}%`}</strong>
+                          </div>
+                          <div>
+                            House Fund (1.25 Cr)
+                            <strong>{salaryFunds.fundStatus.houseQualified ? 'Qualified (0.75%)' : `${salaryFunds.fundStatus.tiers?.[2]?.progressPercent ?? 0}%`}</strong>
+                          </div>
+                          <div>
+                            60:40 Ratio
+                            <strong>{salaryFunds.fundStatus.ratioQualified ? 'Qualified' : 'Not Qualified'}</strong>
+                          </div>
+                        </div>
+                        <div className="cb">
+                          <p style={{ margin: 0 }}>
+                            <strong>Team Business Progress:</strong> {inr(salaryFunds.fundStatus.lifetimeTeamBusiness)} | Active Fund CTO Share: <strong>{salaryFunds.fundStatus.activeCtoPercent.toFixed(2)}%</strong>
+                          </p>
+                        </div>
+                      </>
+                    )}
+                    <div className="kp">
+                      <div>Travelling Fund Earned<strong>{inr(salaryFunds?.fundProgress?.travellingFund ?? 0)}</strong></div>
+                      <div>Car Fund Earned<strong>{inr(salaryFunds?.fundProgress?.carFund ?? 0)}</strong></div>
+                      <div>House Fund Earned<strong>{inr(salaryFunds?.fundProgress?.houseFund ?? 0)}</strong></div>
+                    </div>
 
                     <div className="cb">
                       <h3>Reward Claims</h3>

@@ -44,3 +44,34 @@ export const SALARY_RANKS = [
   { rankBusinessLabel: '10 Cr', rankBusiness: 100000000, designation: 'Regional Head', salary: 800000, monthlySelf: 6000000, monthlyTeam: 50000000 },
   { rankBusinessLabel: '15 Cr', rankBusiness: 150000000, designation: 'Development Director', salary: 1000000, monthlySelf: 7500000, monthlyTeam: 60000000 },
 ];
+
+// Travelling, Car & House Funds (0.25% CTO per fund, cumulative qualification, 60:40 ratio)
+export const FUND_TIERS = [
+  {
+    key: 'travelling',
+    name: 'Travelling Fund',
+    businessLabel: '75 Lakh',
+    businessRequired: 7500000,
+    ctoPercent: 0.25,
+    cumulativeCtoPercent: 0.25,
+    receivesFrom: 'Travelling Fund',
+  },
+  {
+    key: 'car',
+    name: 'Car Fund',
+    businessLabel: '1 Cr',
+    businessRequired: 10000000,
+    ctoPercent: 0.25,
+    cumulativeCtoPercent: 0.5,
+    receivesFrom: 'Car Fund + Travelling Fund',
+  },
+  {
+    key: 'house',
+    name: 'House Fund',
+    businessLabel: '1.25 Cr',
+    businessRequired: 12500000,
+    ctoPercent: 0.25,
+    cumulativeCtoPercent: 0.75,
+    receivesFrom: 'House + Car + Travelling Fund',
+  },
+];

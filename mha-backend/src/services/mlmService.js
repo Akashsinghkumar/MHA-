@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import {
+  FUND_TIERS,
   LEVEL_COMMISSION_RATES,
   PAYOUT_DEDUCTION_PERCENT,
   SALARY_RANKS,
@@ -279,4 +280,165 @@ export async function runMonthlySalaryClosing(monthStr) {
   }
 
   return { month: getMonthRange(monthStr).month, creditedCount, totalCredited };
+}
+
+export function buildFundStatusFromSalary(salaryStatus) {
+  const biz = Number(salaryStatus?.lifetimeTeamBusiness || 0);
+  const ratioOk = Boolean(salaryStatus?.lifetimeRatioQualified);
+
+  const travellingQualified = ratioOk && biz >= 7500000;
+  const carQualified = ratioOk && biz >= 10000000;
+  const houseQualified = ratioOk && biz >= 12500000;
+
+  const activeCtoPercent = houseQualified ? 0.75 : carQualified ? 0.5 : travellingQualified ? 0.25 : 0;
+
+  return {
+    lifetimeTeamBusiness: biz,
+    ratioQualified: ratioOk,
+    ratioPercent: salaryStatus?.lifetimeRatioPercent || 0,
+    travellingQualified,
+    carQualified,
+    houseQualified,
+    activeCtoPercent,
+    tiers: FUND_TIERS.map((t) => ({
+      ...t,
+      qualified: ratioOk && biz >= t.businessRequired,
+      progressPercent: Math.min(100, Math.round((biz / t.businessRequired) * 100)),
+    })),
+  };
+}
+
+export async function runMonthlyFundClosing(monthStr) {
+  const { month, start, end } = getMonthRange(monthStr);
+
+  const existingClosing = await prisma.financialLedger.findFirst({
+    where: {
+      category: { in: ['TravellingFund', 'CarFund', 'HouseFund'] },
+      entryTitle: { contains: `(${month})` },
+    },
+    select: { id: true },
+  });
+  if (existingClosing) {
+    throw new AppError(`Fund CTO closing for ${month} has already been processed.`, 409);
+  }
+
+  const [ctoAgg, users] = await Promise.all([
+    prisma.order.aggregate({
+      where: {
+        status: { not: 'Cancelled' },
+        paymentStatus: 'Paid',
+        createdAt: { gte: start, lt: end },
+      },
+      _sum: { total: true },
+    }),
+    prisma.user.findMany({ where: { isBlocked: false }, select: { id: true } }),
+  ]);
+
+  const monthlyCto = Number(ctoAgg._sum.total || 0);
+  const poolAmountPerFund = Number(((monthlyCto * 0.25) / 100).toFixed(2));
+  if (monthlyCto <= 0 || poolAmountPerFund <= 0) {
+    return { month, monthlyCto: 0, poolAmountPerFund: 0, creditedUsers: 0, totalDistributed: 0 };
+  }
+
+  const statuses = [];
+  for (const u of users) {
+    const st = await evaluateSalaryStatusForUser(u.id, month);
+    const fs = buildFundStatusFromSalary(st);
+    if (fs.travellingQualified || fs.carQualified || fs.houseQualified) {
+      statuses.push({ userId: u.id, ...fs });
+    }
+  }
+
+  const travellingWinners = statuses.filter((s) => s.travellingQualified);
+  const carWinners = statuses.filter((s) => s.carQualified);
+  const houseWinners = statuses.filter((s) => s.houseQualified);
+
+  const shareFor = (winners) => (winners.length ? Number((poolAmountPerFund / winners.length).toFixed(2)) : 0);
+  const travellingShare = shareFor(travellingWinners);
+  const carShare = shareFor(carWinners);
+  const houseShare = shareFor(houseWinners);
+
+  let totalDistributed = 0;
+
+  for (const s of statuses) {
+    const addTravel = s.travellingQualified ? travellingShare : 0;
+    const addCar = s.carQualified ? carShare : 0;
+    const addHouse = s.houseQualified ? houseShare : 0;
+    if (addTravel + addCar + addHouse <= 0) continue;
+
+    const ops = [
+      prisma.fundProgress.upsert({
+        where: { userId: s.userId },
+        create: {
+          userId: s.userId,
+          totalBusiness: s.lifetimeTeamBusiness,
+          travellingFund: addTravel,
+          carFund: addCar,
+          houseFund: addHouse,
+        },
+        update: {
+          totalBusiness: s.lifetimeTeamBusiness,
+          ...(addTravel > 0 ? { travellingFund: { increment: addTravel } } : {}),
+          ...(addCar > 0 ? { carFund: { increment: addCar } } : {}),
+          ...(addHouse > 0 ? { houseFund: { increment: addHouse } } : {}),
+        },
+      }),
+    ];
+
+    if (addTravel > 0) {
+      ops.push(
+        prisma.financialLedger.create({
+          data: {
+            userId: s.userId,
+            entryTitle: `Travelling Fund CTO 0.25% (${month})`,
+            type: 'Credit',
+            category: 'TravellingFund',
+            amount: addTravel,
+            status: 'Approved',
+          },
+        })
+      );
+      totalDistributed += addTravel;
+    }
+    if (addCar > 0) {
+      ops.push(
+        prisma.financialLedger.create({
+          data: {
+            userId: s.userId,
+            entryTitle: `Car Fund CTO 0.25% (${month})`,
+            type: 'Credit',
+            category: 'CarFund',
+            amount: addCar,
+            status: 'Approved',
+          },
+        })
+      );
+      totalDistributed += addCar;
+    }
+    if (addHouse > 0) {
+      ops.push(
+        prisma.financialLedger.create({
+          data: {
+            userId: s.userId,
+            entryTitle: `House Fund CTO 0.25% (${month})`,
+            type: 'Credit',
+            category: 'HouseFund',
+            amount: addHouse,
+            status: 'Approved',
+          },
+        })
+      );
+      totalDistributed += addHouse;
+    }
+
+    await prisma.$transaction(ops);
+  }
+
+  return {
+    month,
+    monthlyCto,
+    poolAmountPerFund,
+    creditedUsers: statuses.length,
+    totalDistributed: Number(totalDistributed.toFixed(2)),
+  };
 }

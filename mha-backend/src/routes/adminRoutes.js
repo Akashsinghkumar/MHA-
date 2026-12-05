@@ -39,6 +39,7 @@ import {
   adminUpdateSettings,
   adminGetMlmOverview,
   adminRunSalaryClosing,
+  adminRunFundClosing,
   adminGetLogs,
   adminListBanners,
   adminCreateBanner,
@@ -116,6 +117,7 @@ router.get('/payouts', requirePermission('finance'), adminListPayouts);
 router.put('/payouts/:id', requirePermission('finance'), adminProcessPayout);
 router.post('/closing', requirePermission('finance'), adminRunClosing);
 router.post('/salary-closing', requirePermission('finance'), adminRunSalaryClosing);
+router.post('/fund-closing', requirePermission('finance'), adminRunFundClosing);
 router.get('/mlm-overview', adminGetMlmOverview);
 
 router.get('/settings', requirePermission('settings'), adminGetSettings);

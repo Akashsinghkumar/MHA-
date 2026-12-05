@@ -70,6 +70,23 @@ export default function MlmManagementPage({ section = 'units' }) {
     }
   }
 
+  async function runFundClosing() {
+    setClosingBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiFetch('/admin/fund-closing', { method: 'POST', body: JSON.stringify({}) });
+      setMsg(
+        `Fund CTO closing (${res.month}): Monthly CTO ${inr(res.monthlyCto)} → ${res.creditedUsers} members credited (${inr(res.totalDistributed)})`
+      );
+      load();
+    } catch (err) {
+      setError(err.message || 'Fund CTO closing failed.');
+    } finally {
+      setClosingBusy(false);
+    }
+  }
+
   useEffect(() => {
     load();
   }, []);
@@ -368,6 +385,32 @@ export default function MlmManagementPage({ section = 'units' }) {
               <div className="l">Total House Fund</div>
               <div className="v">{inr((data.fundProgressList || []).reduce((s, f) => s + Number(f.houseFund || 0), 0))}</div>
             </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+            <h3 style={{ margin: 0 }}>Travelling, Car &amp; House Fund Rules (0.25% CTO Each · 60:40 Ratio)</h3>
+            {canFinance && (
+              <button type="button" className="btn teal" disabled={closingBusy} onClick={runFundClosing}>
+                {closingBusy ? 'Running Closing…' : 'Run Monthly CTO Fund Closing'}
+              </button>
+            )}
+          </div>
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+            <table>
+              <thead>
+                <tr><th>Fund</th><th>Qualifying Business (60:40 Ratio)</th><th>Receives CTO From</th><th>Total CTO</th></tr>
+              </thead>
+              <tbody>
+                {(cfg?.fundTiers || []).map((ft) => (
+                  <tr key={ft.key}>
+                    <td><b>{ft.name}</b></td>
+                    <td><b>{ft.businessLabel}</b> ({inr(ft.businessRequired)})</td>
+                    <td>{ft.receivesFrom}</td>
+                    <td><b>{ft.cumulativeCtoPercent.toFixed(2)}%</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <h3>Member Fund Progress ({data.fundProgressList?.length ?? 0})</h3>

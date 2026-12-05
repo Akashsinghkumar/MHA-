@@ -9,6 +9,7 @@ import { refundGatewayPayment } from '../services/paymentService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
 import { verifyFirebaseIdToken } from '../services/firebaseAuthService.js';
 import {
+  FUND_TIERS,
   LEVEL_COMMISSION_RATES,
   PAYOUT_DEDUCTION_PERCENT,
   PROFIT_SHARE_PERCENT,
@@ -16,7 +17,7 @@ import {
   SPONSOR_GENERATION_RATES,
   UNIT_VALUE_INR,
 } from '../config/constants.js';
-import { runMonthlySalaryClosing } from '../services/mlmService.js';
+import { runMonthlyFundClosing, runMonthlySalaryClosing } from '../services/mlmService.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -1092,6 +1093,7 @@ export async function adminGetMlmOverview(_req, res, next) {
         levelRates: LEVEL_COMMISSION_RATES,
         sponsorRates: SPONSOR_GENERATION_RATES,
         salaryRankTable: SALARY_RANKS,
+        fundTiers: FUND_TIERS,
       },
       summary: {
         totalUnits,
@@ -1122,6 +1124,22 @@ export async function adminRunSalaryClosing(req, res, next) {
       req.admin.id,
       'RUN_SALARY_CLOSING',
       `Salary closing for ${result.month}: ${result.creditedCount} members credited (₹${result.totalCredited})`,
+      req.ip
+    );
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminRunFundClosing(req, res, next) {
+  try {
+    const month = req.body?.month;
+    const result = await runMonthlyFundClosing(month);
+    await logAdminAction(
+      req.admin.id,
+      'RUN_FUND_CLOSING',
+      `Fund CTO closing for ${result.month}: ${result.creditedUsers} members credited (₹${result.totalDistributed})`,
       req.ip
     );
     res.json(result);
