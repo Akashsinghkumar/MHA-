@@ -40,7 +40,11 @@ export default function App() {
         <Route path="gallery-management" element={<RequirePermission perms={['gallery']}><GalleryManagementPage /></RequirePermission>} />
         <Route path="support-center" element={<RequirePermission perms={['support']}><SupportCenterPage /></RequirePermission>} />
         <Route path="users" element={<RequirePermission perms={['users', 'kyc']}><UsersDataPage /></RequirePermission>} />
-        <Route path="mlm" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage /></RequirePermission>} />
+        <Route path="mlm" element={<Navigate to="/units-profit" replace />} />
+        <Route path="units-profit" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="units" /></RequirePermission>} />
+        <Route path="referral-management" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="referral" /></RequirePermission>} />
+        <Route path="sponsor-management" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="sponsor" /></RequirePermission>} />
+        <Route path="salary-income" element={<RequirePermission perms={['users', 'finance']}><MlmManagementPage section="salary" /></RequirePermission>} />
         <Route path="products" element={<RequirePermission perms={['products', 'categories']}><ProductsPage /></RequirePermission>} />
         <Route path="orders" element={<RequirePermission perms={['orders']}><OrdersPage /></RequirePermission>} />
         <Route path="offers" element={<RequirePermission perms={['offers']}><OffersPage /></RequirePermission>} />
