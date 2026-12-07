@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { getApps } from 'firebase/app';
+import { getAuth, signOut } from 'firebase/auth';
 import { apiFetch, getToken, setToken, resolveBackendImage, IS_REMOTE_WITHOUT_API } from '../api.js';
 import { FALLBACK_BANNERS, FALLBACK_PRODUCTS, FALLBACK_OFFERS, FALLBACK_FAQS } from '../data/fallbackCatalog.js';
 
@@ -186,10 +188,15 @@ export function StoreProvider({ children }) {
   }
 
   async function logout() {
-    if (authClient) {
-      try { await authClient.signOut(); } catch {}
-    }
+    try {
+      const apps = getApps();
+      if (apps.length > 0) {
+        await signOut(getAuth(apps[0]));
+      }
+    } catch {}
+    apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
     setToken('');
+    try { localStorage.removeItem('mhaUser'); } catch {}
     setUser(null);
     toast('Logged out');
   }
