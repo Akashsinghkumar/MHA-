@@ -38,6 +38,28 @@
   color: #e2e8f0;
   border-color: #334155;
 }
+:root[data-theme="dark"] .table-wrap,
+:root[data-theme="dark"] table,
+:root[data-theme="dark"] .card-box,
+:root[data-theme="dark"] .kpi,
+:root[data-theme="dark"] .cms-card,
+:root[data-theme="dark"] .cms-preview-card {
+  background: var(--sf);
+  color: var(--ink);
+  border-color: var(--ln);
+}
+:root[data-theme="dark"] td {
+  color: var(--ink);
+  border-top-color: var(--ln);
+}
+:root[data-theme="dark"] tr:hover td {
+  background: rgba(59, 130, 246, 0.08);
+}
+:root[data-theme="dark"] .err {
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
 * { box-sizing: border-box; }
 html { scroll-padding-top: 76px; }
 body {
