@@ -494,7 +494,8 @@ export async function getDashboardStats(_req, res, next) {
       totalMembers,
       ordersToday,
       totalOrders,
-      pendingKyc,
+      pendingKycDocs,
+      pendingKycUsers,
       pendingPayouts,
       revenueAgg,
       lowStockProducts,
@@ -502,7 +503,16 @@ export async function getDashboardStats(_req, res, next) {
       prisma.user.count(),
       prisma.order.count({ where: { createdAt: { gte: today } } }),
       prisma.order.count(),
-      prisma.kycDocument.count({ where: { status: 'Pending' } }),
+      prisma.kycDocument.findMany({
+        where: { status: 'Pending' },
+        include: { user: { select: { id: true, name: true, phone: true, email: true, kycStatus: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.user.findMany({
+        where: { kycStatus: { in: ['Pending', 'Submitted'] } },
+        select: { id: true, name: true, phone: true, email: true, kycStatus: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      }),
       prisma.payout.count({ where: { status: 'Pending' } }),
       prisma.order.aggregate({
         where: { status: { not: 'Cancelled' } },
@@ -516,11 +526,14 @@ export async function getDashboardStats(_req, res, next) {
         totalMembers,
         ordersToday,
         totalOrders,
-        pendingKyc,
+        pendingKyc: pendingKycUsers.length,
+        pendingKycDocsCount: pendingKycDocs.length,
         pendingPayouts,
         totalRevenue: Number(revenueAgg._sum.total || 0),
         lowStockProducts,
       },
+      pendingKycDocs,
+      pendingKycUsers,
     });
   } catch (err) {
     next(err);
