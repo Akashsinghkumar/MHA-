@@ -1241,10 +1241,11 @@ export async function adminGetMemberUnitsDetail(req, res, next) {
           select: {
             id: true,
             unitNumber: true,
-            earnedAmount: true,
+            totalPaid: true,
             maxCap: true,
-            isCapped: true,
+            isCompleted: true,
             createdAt: true,
+            completedAt: true,
           },
         },
         profitShares: {
@@ -1253,8 +1254,8 @@ export async function adminGetMemberUnitsDetail(req, res, next) {
           select: {
             id: true,
             amount: true,
-            periodLabel: true,
-            closingType: true,
+            month: true,
+            status: true,
             createdAt: true,
           },
         },

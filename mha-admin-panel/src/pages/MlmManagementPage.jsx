@@ -246,9 +246,9 @@ export default function MlmManagementPage({ section = 'units' }) {
                       <tr key={u.id}>
                         <td><b>Unit #{u.unitNumber}</b></td>
                         <td>{new Date(u.createdAt).toLocaleDateString()}</td>
-                        <td>{inr(u.earnedAmount)}</td>
+                        <td>{inr(u.totalPaid)}</td>
                         <td>{inr(u.maxCap)}</td>
-                        <td><span className="badge">{u.isCapped ? 'Capped' : 'Active'}</span></td>
+                        <td><span className="badge">{u.isCompleted ? 'Completed' : 'Active'}</span></td>
                       </tr>
                     )) : (
                       <tr><td colSpan={5} style={{ textAlign: 'center', color: '#64748b' }}>No units issued yet.</td></tr>
