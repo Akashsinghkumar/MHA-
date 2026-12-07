@@ -1,11 +1,11 @@
 :root {
   --bg: #f8fafc;
   --sf: #ffffff;
-  --sf2: #eff6ff;
+  --sf2: #fce8f3;
   --ink: #0f172a;
   --mut: #64748b;
-  --brand: #064896;
-  --brand2: #033575;
+  --brand: #b0126f;
+  --brand2: #6d0b45;
   --teal: #0d9488;
   --gold: #d97706;
   --ln: #e2e8f0;
@@ -13,16 +13,16 @@
   --err: #dc2626;
 }
 :root[data-theme="dark"] {
-  --bg: #0b111d;
-  --sf: #131c2e;
-  --sf2: #1b2840;
-  --ink: #e2e8f0;
-  --mut: #94a3b8;
-  --brand: #3b82f6;
-  --brand2: #1d4ed8;
+  --bg: #0d1420;
+  --sf: #16202f;
+  --sf2: rgba(176, 18, 111, 0.22);
+  --ink: #e8edf5;
+  --mut: #9aa8bd;
+  --brand: #d91b88;
+  --brand2: #6d0b45;
   --teal: #14b8a6;
-  --gold: #f59e0b;
-  --ln: #26344d;
+  --gold: #ffd24d;
+  --ln: #27364d;
   --ok: #22c55e;
   --err: #ef4444;
 }
@@ -53,7 +53,7 @@
   border-top-color: var(--ln);
 }
 :root[data-theme="dark"] tr:hover td {
-  background: rgba(59, 130, 246, 0.08);
+  background: rgba(176, 18, 111, 0.12);
 }
 :root[data-theme="dark"] .err {
   background: rgba(220, 38, 38, 0.16);

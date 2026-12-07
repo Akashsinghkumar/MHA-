@@ -52,7 +52,21 @@ export default function AdminLayout({ onLogout }) {
   return (
     <>
       <header className="topbar">
-        <h1>MHA — Admin Panel</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <img
+            src="/favicon.png"
+            alt="MHA Logo"
+            style={{
+              height: '34px',
+              width: 'auto',
+              background: '#ffffff',
+              padding: '3px 8px',
+              borderRadius: '8px',
+              display: 'block',
+            }}
+          />
+          <h1 style={{ margin: 0, paddingLeft: '4px' }}>MHA — Admin Panel</h1>
+        </div>
         <div className="topbar-right">
           <button
             type="button"
