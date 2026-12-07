@@ -12,9 +12,17 @@ export default function AdminLayout({ onLogout }) {
       return 'light';
     }
   });
-  const [openGroups, setOpenGroups] = useState({ 'website-cms': true, income: true });
+  const [openGroups, setOpenGroups] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 960 ? {} : { 'website-cms': true, income: true }
+  );
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+      setOpenGroups({});
+    }
+  }, [pathname]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -44,7 +52,13 @@ export default function AdminLayout({ onLogout }) {
   }
 
   function toggleGroup(id) {
-    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+    setOpenGroups((prev) => {
+      const nextOpen = !prev[id];
+      if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+        return nextOpen ? { [id]: true } : {};
+      }
+      return { ...prev, [id]: nextOpen };
+    });
   }
 
   const visibleGroups = getVisibleNavGroups(admin);
@@ -52,29 +66,21 @@ export default function AdminLayout({ onLogout }) {
   return (
     <>
       <header className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div className="topbar-brand">
           <img
             src="/favicon.png"
             alt="MHA Logo"
-            style={{
-              height: '34px',
-              width: 'auto',
-              background: '#ffffff',
-              padding: '3px 8px',
-              borderRadius: '8px',
-              display: 'block',
-            }}
+            className="topbar-logo"
           />
-          <h1 style={{ margin: 0, paddingLeft: '4px' }}>MHA — Admin Panel</h1>
+          <h1>MHA <span className="topbar-title-extra">— Admin Panel</span></h1>
         </div>
         <div className="topbar-right">
           <button
             type="button"
-            className="btn ghost sm"
+            className="btn ghost sm topbar-icon-btn"
             onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
             aria-label={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             {theme === 'dark' ? (
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -86,10 +92,29 @@ export default function AdminLayout({ onLogout }) {
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
             )}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            <span className="topbar-btn-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
-          <span>{admin?.username || 'Admin'} ({admin?.role || 'STAFF'})</span>
-          <button className="btn ghost sm" onClick={handleLogout}>Sign out</button>
+          <span className="topbar-user" title={`${admin?.username || 'Admin'} (${admin?.role || 'STAFF'})`}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span className="topbar-user-name">{(admin?.username || 'Admin').split(' ')[0]}</span>
+            <span className="topbar-user-role"> ({admin?.role || 'STAFF'})</span>
+          </span>
+          <button
+            className="btn ghost sm topbar-icon-btn"
+            onClick={handleLogout}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span className="topbar-btn-text">Sign out</span>
+          </button>
         </div>
       </header>
       <div className="layout">
@@ -103,6 +128,9 @@ export default function AdminLayout({ onLogout }) {
                   to={group.to}
                   style={{ textDecoration: 'none', display: 'block' }}
                   className={({ isActive }) => (isActive ? 'on' : '')}
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth <= 960) setOpenGroups({});
+                  }}
                 >
                   {({ isActive }) => (
                     <button type="button" className={isActive ? 'on' : ''}>{group.label}</button>
@@ -112,7 +140,7 @@ export default function AdminLayout({ onLogout }) {
             }
 
             const hasActiveChild = group.children.some((c) => pathname === c.to);
-            const isOpen = openGroups[group.id] ?? hasActiveChild;
+            const isOpen = Boolean(openGroups[group.id]);
 
             return (
               <div key={group.id} style={{ borderBottom: '1px solid var(--ln)' }}>
@@ -139,6 +167,9 @@ export default function AdminLayout({ onLogout }) {
                         to={child.to}
                         style={{ textDecoration: 'none', display: 'block' }}
                         className={({ isActive }) => (isActive ? 'on' : '')}
+                        onClick={() => {
+                          if (typeof window !== 'undefined' && window.innerWidth <= 960) setOpenGroups({});
+                        }}
                       >
                         {({ isActive }) => (
                           <button

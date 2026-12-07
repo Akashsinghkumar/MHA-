@@ -135,8 +135,12 @@ input:focus, select:focus, textarea:focus {
   z-index: 20;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
 }
-.topbar h1 { margin: 0; font-size: 18px; }
-.topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.topbar h1 { margin: 0; font-size: 18px; white-space: nowrap; }
+.topbar-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-logo { height: 34px; width: auto; background: #ffffff; padding: 3px 8px; border-radius: 8px; display: block; flex-shrink: 0; }
+.topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.topbar-icon-btn { display: inline-flex; align-items: center; gap: 6px; }
+.topbar-user { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.16); padding: 5px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
 
 .layout {
   max-width: 1320px;
@@ -238,13 +242,22 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   display: none;
   z-index: 50;
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
   .content { padding: 14px; }
-  .sidebar { display: flex; flex-wrap: wrap; border-radius: 10px; }
-  .sidebar h2 { width: 100%; }
-  .sidebar button { width: auto; flex: 1 1 45%; border-left: 0; border-bottom: 3px solid transparent; padding: 9px 10px; font-size: 14px; }
-  .sidebar button.on { border-bottom-color: var(--brand); }
+  .sidebar { display: block; border-radius: 10px; }
+  .sidebar button { font-size: 14px; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 10px 12px; flex-wrap: nowrap; gap: 8px; }
+  .topbar h1 { font-size: 15px; }
+  .topbar-logo { height: 28px; padding: 2px 6px; }
+  .topbar-title-extra,
+  .topbar-btn-text,
+  .topbar-user-role { display: none; }
+  .topbar-right { gap: 6px; }
+  .topbar-icon-btn { padding: 6px 8px; }
+  .topbar-user { padding: 5px 8px; font-size: 12px; }
 }
 
 /* Dedicated Website CMS Studio styles inside Admin Panel */
