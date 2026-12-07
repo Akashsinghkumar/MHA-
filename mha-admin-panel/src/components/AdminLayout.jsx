@@ -15,10 +15,12 @@ export default function AdminLayout({ onLogout }) {
   const [openGroups, setOpenGroups] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth <= 960 ? {} : { 'website-cms': true, income: true }
   );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
+    setMobileMenuOpen(false);
     if (typeof window !== 'undefined' && window.innerWidth <= 960) {
       setOpenGroups({});
     }
@@ -67,6 +69,19 @@ export default function AdminLayout({ onLogout }) {
     <>
       <header className="topbar">
         <div className="topbar-brand">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            title="Management Menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
           <img
             src="/favicon.png"
             alt="MHA Logo"
@@ -117,9 +132,26 @@ export default function AdminLayout({ onLogout }) {
           </button>
         </div>
       </header>
+      {mobileMenuOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <div className="layout">
-        <aside className="sidebar">
-          <h2>Management</h2>
+        <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+          <div className="sidebar-head">
+            <h2>Management</h2>
+            <button
+              type="button"
+              className="sidebar-close-btn"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close menu"
+            >
+              ✕
+            </button>
+          </div>
           {visibleGroups.map((group) => {
             if (!group.children) {
               return (
@@ -129,6 +161,7 @@ export default function AdminLayout({ onLogout }) {
                   style={{ textDecoration: 'none', display: 'block' }}
                   className={({ isActive }) => (isActive ? 'on' : '')}
                   onClick={() => {
+                    setMobileMenuOpen(false);
                     if (typeof window !== 'undefined' && window.innerWidth <= 960) setOpenGroups({});
                   }}
                 >
@@ -168,6 +201,7 @@ export default function AdminLayout({ onLogout }) {
                         style={{ textDecoration: 'none', display: 'block' }}
                         className={({ isActive }) => (isActive ? 'on' : '')}
                         onClick={() => {
+                          setMobileMenuOpen(false);
                           if (typeof window !== 'undefined' && window.innerWidth <= 960) setOpenGroups({});
                         }}
                       >
