@@ -48,6 +48,18 @@ export default function UsersDataPage() {
     loadData();
   }
 
+  async function deleteKycEntry(id) {
+    if (!confirm(`Delete KYC entry #${id}?`)) return;
+    await apiFetch(`/admin/kyc/${id}`, { method: 'DELETE' });
+    loadData();
+  }
+
+  async function cleanupRejectedKyc() {
+    if (!confirm('Remove all Rejected / dummy KYC entries?')) return;
+    await apiFetch('/admin/kyc?scope=rejected', { method: 'DELETE' });
+    loadData();
+  }
+
   return (
     <>
       <h2>Registered Users Data &amp; KYC</h2>
@@ -126,7 +138,14 @@ export default function UsersDataPage() {
         </table>
       </div>
 
-      <h3 style={{ marginTop: '24px' }}>KYC Verification Queue</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '24px' }}>
+        <h3 style={{ margin: 0 }}>KYC Verification Queue ({queue.length})</h3>
+        {queue.some((k) => k.status === 'Rejected') && (
+          <button className="btn danger sm" type="button" onClick={cleanupRejectedKyc}>
+            Remove Rejected / Dummy KYC
+          </button>
+        )}
+      </div>
       <div className="table-wrap">
         <table>
           <thead><tr><th>Member</th><th>PAN / Aadhaar</th><th>Bank / IFSC</th><th>Documents</th><th>Status</th><th>Action</th></tr></thead>
@@ -143,7 +162,8 @@ export default function UsersDataPage() {
                 <td><span className="badge">{k.status}</span></td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button className="btn teal sm" type="button" onClick={() => reviewKyc(k.userId, 'Approved')}>Approve</button>{' '}
-                  <button className="btn danger sm" type="button" onClick={() => reviewKyc(k.userId, 'Rejected')}>Reject</button>
+                  <button className="btn danger sm" type="button" onClick={() => reviewKyc(k.userId, 'Rejected')}>Reject</button>{' '}
+                  <button className="btn ghost sm" type="button" onClick={() => deleteKycEntry(k.id)}>Delete</button>
                 </td>
               </tr>
             )) : (

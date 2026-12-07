@@ -835,6 +835,54 @@ export async function adminReviewKyc(req, res, next) {
   }
 }
 
+export async function adminDeleteKyc(req, res, next) {
+  try {
+    if (req.params.id) {
+      const id = Number(req.params.id);
+      const existing = await prisma.kycDocument.findUnique({ where: { id } });
+      if (!existing) throw new AppError('KYC record not found', 404);
+
+      await prisma.kycDocument.delete({ where: { id } });
+      const remaining = await prisma.kycDocument.findMany({
+        where: { userId: existing.userId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const nextStatus = remaining.some((k) => k.status === 'Approved')
+        ? 'Verified'
+        : remaining.some((k) => k.status === 'Pending')
+          ? 'Submitted'
+          : 'Pending';
+      await prisma.user.update({ where: { id: existing.userId }, data: { kycStatus: nextStatus } });
+
+      await logAdminAction(req.admin.id, 'DELETE_KYC', `Deleted KYC #${id} (PAN ${existing.panNumber})`, req.ip);
+      return res.json({ message: `Deleted KYC #${id}` });
+    }
+
+    const scope = String(req.query?.scope || 'rejected').toLowerCase();
+    if (scope !== 'rejected') {
+      throw new AppError('Specify KYC record id or scope=rejected', 400);
+    }
+    const rejectedRows = await prisma.kycDocument.findMany({
+      where: { status: 'Rejected' },
+      select: { id: true, userId: true },
+    });
+    if (rejectedRows.length > 0) {
+      await prisma.kycDocument.deleteMany({ where: { status: 'Rejected' } });
+      const affectedUserIds = Array.from(new Set(rejectedRows.map((r) => r.userId)));
+      for (const uid of affectedUserIds) {
+        const hasOther = await prisma.kycDocument.findFirst({ where: { userId: uid } });
+        if (!hasOther) {
+          await prisma.user.update({ where: { id: uid }, data: { kycStatus: 'Pending' } });
+        }
+      }
+    }
+    await logAdminAction(req.admin.id, 'CLEANUP_KYC', `Removed ${rejectedRows.length} rejected/dummy KYC entries`, req.ip);
+    res.json({ deletedCount: rejectedRows.length, message: `Removed ${rejectedRows.length} rejected KYC entries.` });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // ==================== OFFERS, GALLERY & SUPPORT ====================
 
 export async function adminUpsertOffer(req, res, next) {
