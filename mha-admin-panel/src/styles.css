@@ -143,6 +143,7 @@ input:focus, select:focus, textarea:focus {
   width: 100%;
   text-align: left;
   background: none;
+  font-size: 14px;
   border: 0;
   border-left: 4px solid transparent;
   padding: 11px 14px;
@@ -220,7 +221,7 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   .content { padding: 14px; }
   .sidebar { display: flex; flex-wrap: wrap; border-radius: 10px; }
   .sidebar h2 { width: 100%; }
-  .sidebar button { width: auto; flex: 1 1 45%; border-left: 0; border-bottom: 3px solid transparent; padding: 9px 10px; font-size: 13px; }
+  .sidebar button { width: auto; flex: 1 1 45%; border-left: 0; border-bottom: 3px solid transparent; padding: 9px 10px; font-size: 14px; }
   .sidebar button.on { border-bottom-color: var(--brand); }
 }
 

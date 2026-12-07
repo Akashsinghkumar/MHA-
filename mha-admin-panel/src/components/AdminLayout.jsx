@@ -119,9 +119,9 @@ export default function AdminLayout({ onLogout }) {
                           <button
                             type="button"
                             className={isActive ? 'on' : ''}
-                            style={{ fontSize: '13px', padding: '8px 12px' }}
+                            style={{ fontSize: '14px', padding: '9px 12px' }}
                           >
-                            • {child.label}
+                            {child.label}
                           </button>
                         )}
                       </NavLink>
