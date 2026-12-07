@@ -16,15 +16,24 @@ export default function AdminLayout({ onLogout }) {
     typeof window !== 'undefined' && window.innerWidth <= 960 ? {} : { 'website-cms': true, income: true }
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
     if (typeof window !== 'undefined' && window.innerWidth <= 960) {
       setOpenGroups({});
     }
   }, [pathname]);
+
+  function getInitials(name) {
+    const clean = String(name || 'AD').trim();
+    const parts = clean.split(/[\s_.-]+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+  }
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -79,44 +88,76 @@ export default function AdminLayout({ onLogout }) {
         <div className="topbar-right">
           <button
             type="button"
-            className="btn ghost sm topbar-icon-btn"
+            className="btn ghost sm topbar-icon-only"
             onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
             aria-label={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
           >
             {theme === 'dark' ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
             ) : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
             )}
-            <span className="topbar-btn-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
-          <span className="topbar-user" title={`${admin?.username || 'Admin'} (${admin?.role || 'STAFF'})`}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <span className="topbar-user-name">{(admin?.username || 'Admin').split(' ')[0]}</span>
-            <span className="topbar-user-role"> ({admin?.role || 'STAFF'})</span>
-          </span>
-          <button
-            className="btn ghost sm topbar-icon-btn"
-            onClick={handleLogout}
-            title="Sign out"
-            aria-label="Sign out"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            <span className="topbar-btn-text">Sign out</span>
-          </button>
+
+          <div className="topbar-profile-wrap">
+            <button
+              type="button"
+              className="topbar-avatar-btn"
+              onClick={() => setProfileMenuOpen((v) => !v)}
+              title={`${admin?.username || 'Admin'} (${admin?.role || 'STAFF'})`}
+              aria-label="Account menu"
+            >
+              {admin?.avatarUrl || admin?.picture ? (
+                <img
+                  src={admin.avatarUrl || admin.picture}
+                  alt={admin?.username || 'Admin'}
+                  className="topbar-avatar-img"
+                />
+              ) : (
+                <span className="topbar-avatar-initials">{getInitials(admin?.username)}</span>
+              )}
+              <span className="topbar-user-meta">
+                <b>{(admin?.username || 'Admin').split(' ')[0]}</b>
+                <small>{admin?.role || 'STAFF'}</small>
+              </span>
+            </button>
+
+            {profileMenuOpen && (
+              <>
+                <div
+                  style={{ position: 'fixed', inset: 0, zIndex: 29 }}
+                  onClick={() => setProfileMenuOpen(false)}
+                  aria-hidden="true"
+                />
+                <div className="topbar-profile-menu">
+                  <div className="topbar-profile-info">
+                    <b>{admin?.username || 'Admin'}</b>
+                    <span>{admin?.email || ''}</span>
+                    <small>{admin?.role || 'STAFF'}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="topbar-signout-item"
+                    onClick={handleLogout}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
           <button
             type="button"
             className={`mobile-menu-btn ${mobileMenuOpen ? 'open' : ''}`}

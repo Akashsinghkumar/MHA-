@@ -140,7 +140,69 @@ input:focus, select:focus, textarea:focus {
 .topbar-logo { height: 34px; width: auto; background: #ffffff; padding: 3px 8px; border-radius: 8px; display: block; flex-shrink: 0; }
 .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .topbar-icon-btn { display: inline-flex; align-items: center; gap: 6px; }
-.topbar-user { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.16); padding: 5px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.topbar-icon-only { width: 38px; height: 38px; padding: 0 !important; border-radius: 999px !important; display: inline-flex; align-items: center; justify-content: center; }
+.topbar-profile-wrap { position: relative; }
+.topbar-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.28);
+  color: #ffffff;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.topbar-avatar-btn:hover { background: rgba(255,255,255,0.24); }
+.topbar-avatar-img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; }
+.topbar-avatar-initials {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffd24d;
+  color: #4b173b;
+  font-weight: 800;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.5px;
+}
+.topbar-user-meta { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.topbar-user-meta b { font-size: 12.5px; }
+.topbar-user-meta small { font-size: 10px; opacity: 0.85; }
+.topbar-profile-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 220px;
+  background: var(--sf);
+  color: var(--ink);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.2);
+  padding: 10px;
+  z-index: 30;
+}
+.topbar-profile-info { display: flex; flex-direction: column; padding: 6px 8px 10px; border-bottom: 1px solid var(--ln); margin-bottom: 6px; }
+.topbar-profile-info b { font-size: 14px; color: var(--ink); }
+.topbar-profile-info span { font-size: 12px; color: var(--mut); }
+.topbar-profile-info small { font-size: 11px; color: var(--brand); font-weight: 700; margin-top: 2px; }
+.topbar-signout-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.topbar-signout-item:hover { background: rgba(220, 38, 38, 0.1); }
 .mobile-menu-btn { display: none; align-items: center; justify-content: center; background: rgba(255,255,255,0.18); border: 0; color: #ffffff; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; flex-shrink: 0; }
 .hamburger-lines { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; width: 24px; height: 22px; }
 .hamburger-lines span { display: block; width: 24px; height: 2.5px; border-radius: 3px; background: #ffffff; transition: transform 0.26s ease, opacity 0.2s ease; transform-origin: center; }
@@ -254,8 +316,8 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
 }
 @media (max-width: 960px) {
   .mobile-menu-btn { display: inline-flex; }
-  .topbar-right > .topbar-icon-btn,
-  .topbar-right > .topbar-user { display: none; }
+  .topbar-right > .topbar-icon-only,
+  .topbar-right > .topbar-profile-wrap { display: none; }
   .sidebar-close-btn { display: inline-block; }
   .sidebar-backdrop { display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 45; }
   .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
@@ -486,7 +548,7 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   grid-template-columns: 320px 1fr;
 }
 .admin-split-brand {
-  background: linear-gradient(160deg, #064896 0%, #032d63 100%);
+  background: linear-gradient(160deg, #b0126f 0%, #6d0b45 100%);
   color: #ffffff;
   padding: 30px 24px;
   display: flex;
@@ -693,7 +755,7 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   padding: 13px 20px;
   border-radius: 10px;
   border: none;
-  background: #064896;
+  background: linear-gradient(105deg, #6d0b45, #b0126f);
   color: #ffffff;
   font-size: 15px;
   font-weight: 700;

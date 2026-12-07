@@ -451,7 +451,7 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
   gap: 12px;
 }
 .auth-split-brand {
-  background: linear-gradient(155deg, #0b63f6 0%, #0247c8 100%);
+  background: linear-gradient(155deg, #b0126f 0%, #6d0b45 100%);
   color: #ffffff;
   border-radius: 20px;
   padding: 34px 28px 24px;
@@ -718,7 +718,7 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
   padding: 13px 20px;
   border-radius: 10px;
   border: none;
-  background: #0b63f6;
+  background: linear-gradient(105deg, #6d0b45, #b0126f);
   color: #ffffff;
   font-size: 15px;
   font-weight: 700;
@@ -744,8 +744,8 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
   color: #334155;
 }
 .auth-login-tabs button.active {
-  background: #064896;
-  border-color: #064896;
+  background: #b0126f;
+  border-color: #b0126f;
   color: #ffffff;
 }
 .auth-switch-text {
@@ -757,7 +757,7 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
 .auth-switch-text button {
   background: none;
   border: none;
-  color: #064896;
+  color: #b0126f;
   font-weight: 700;
   cursor: pointer;
 }
