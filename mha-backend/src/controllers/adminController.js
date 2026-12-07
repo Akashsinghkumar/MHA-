@@ -1206,6 +1206,108 @@ export async function adminGetMlmOverview(_req, res, next) {
   }
 }
 
+export async function adminGetMemberUnitsDetail(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError('Invalid member id', 400);
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        referralCode: true,
+        carryForward: true,
+        createdAt: true,
+        orders: {
+          where: { status: { not: 'Cancelled' }, paymentStatus: 'Paid' },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            orderNumber: true,
+            total: true,
+            status: true,
+            paymentMethod: true,
+            paymentStatus: true,
+            createdAt: true,
+          },
+        },
+        units: {
+          orderBy: { unitNumber: 'asc' },
+          select: {
+            id: true,
+            unitNumber: true,
+            earnedAmount: true,
+            maxCap: true,
+            isCapped: true,
+            createdAt: true,
+          },
+        },
+        profitShares: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+          select: {
+            id: true,
+            amount: true,
+            periodLabel: true,
+            closingType: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!user) throw new AppError('Member not found', 404);
+
+    let runningCarry = 0;
+    let totalPaidShopping = 0;
+    const orderTimeline = user.orders.map((ord) => {
+      const orderTotal = Number(ord.total || 0);
+      const previousCarryForward = runningCarry;
+      const combinedAmount = previousCarryForward + orderTotal;
+      const unitsAwarded = Math.floor(combinedAmount / UNIT_VALUE_INR);
+      const newCarryForward = combinedAmount % UNIT_VALUE_INR;
+      runningCarry = newCarryForward;
+      totalPaidShopping += orderTotal;
+      return {
+        ...ord,
+        orderTotal,
+        previousCarryForward,
+        combinedAmount,
+        unitsAwarded,
+        newCarryForward,
+      };
+    });
+
+    const currentCarryForward = Number(user.carryForward || 0);
+
+    res.json({
+      unitValueInr: UNIT_VALUE_INR,
+      member: {
+        id: user.id,
+        name: user.name,
+        phone: user.phone,
+        email: user.email,
+        referralCode: user.referralCode,
+        carryForward: currentCarryForward,
+        remainingForNextUnit: Math.max(0, UNIT_VALUE_INR - currentCarryForward),
+        totalUnits: user.units.length,
+        totalPaidShopping,
+        createdAt: user.createdAt,
+      },
+      orderTimeline,
+      units: user.units,
+      profitShares: user.profitShares,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function adminRunSalaryClosing(req, res, next) {
   try {
     const month = req.body?.month;

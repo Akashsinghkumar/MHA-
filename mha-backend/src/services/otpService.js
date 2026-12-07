@@ -12,14 +12,77 @@ function generateSixDigitOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
+function formatOtpPurpose(purpose) {
+  const map = {
+    login: 'sign in',
+    register: 'account registration',
+    signup: 'account registration',
+    forgot_password: 'password reset',
+    reset_password: 'password reset',
+    admin_login: 'admin sign in',
+    admin_reset: 'admin password reset',
+    verify_email: 'email verification',
+  };
+  const key = String(purpose || 'verification').toLowerCase().trim();
+  return map[key] || key.replace(/_/g, ' ');
+}
+
+function extractEmailAddress(value) {
+  const raw = String(value || '').trim();
+  const match = raw.match(/<([^>]+)>/);
+  return (match ? match[1] : raw).trim();
+}
+
 async function sendEmailOtp(email, code, purpose) {
-  const subject = `Your MHA verification code: ${code}`;
-  const html = `<div style="font-family:sans-serif;max-width:480px;padding:20px;border:1px solid #e5e7eb;border-radius:10px">
-    <h2 style="margin:0 0 8px;color:#064896">MHA Online Shopping</h2>
-    <p style="margin:0 0 16px;color:#475569">Use this one-time verification code to complete your ${purpose}:</p>
-    <div style="font-size:28px;font-weight:700;letter-spacing:6px;padding:12px 16px;background:#f0f6ff;border-radius:8px;text-align:center;color:#064896">${code}</div>
-    <p style="margin:16px 0 0;font-size:12px;color:#64748b">This code expires in ${OTP_TTL_MINUTES} minutes. Never share it with anyone.</p>
-  </div>`;
+  const purposeLabel = formatOtpPurpose(purpose);
+  const subject = `${code} is your MHA Online Shopping verification code`;
+  const text = [
+    'MHA Online Shopping',
+    '',
+    `Your one-time verification code for ${purposeLabel} is: ${code}`,
+    '',
+    `This code is valid for ${OTP_TTL_MINUTES} minutes. If you did not request this code, you can safely ignore this email.`,
+    '',
+    'Need help? Reply to this email or contact MHA Online Shopping support.',
+  ].join('\n');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${subject}</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Use code ${code} to complete your ${purposeLabel} on MHA Online Shopping.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <tr>
+      <td style="padding:20px 24px;background:#064896;color:#ffffff;">
+        <h1 style="margin:0;font-size:18px;font-weight:700;letter-spacing:0.2px;">MHA Online Shopping</h1>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#334155;">Hello,</p>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#334155;">Use the one-time verification code below to complete your ${purposeLabel}:</p>
+        <div style="margin:0 0 18px;padding:14px 16px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:6px;color:#064896;">${code}</div>
+        <p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#475569;">This verification code will expire in <strong>${OTP_TTL_MINUTES} minutes</strong>. Please do not share it with anyone.</p>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">If you did not request this code, you can safely ignore this email.</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const replyToEmail = extractEmailAddress(
+    process.env.EMAIL_REPLY_TO || process.env.SUPPORT_EMAIL || process.env.GMAIL_USER || process.env.EMAIL_FROM || ''
+  );
+  const entityRefId = `mha-otp-${crypto.randomUUID()}`;
+  const transactionalHeaders = {
+    'X-Entity-Ref-ID': entityRefId,
+    'Auto-Submitted': 'auto-generated',
+    'X-Auto-Response-Suppress': 'OOF, AutoReply',
+  };
 
   if (process.env.GMAIL_WEBHOOK_URL) {
     const res = await fetch(process.env.GMAIL_WEBHOOK_URL, {
@@ -28,33 +91,43 @@ async function sendEmailOtp(email, code, purpose) {
       body: JSON.stringify({
         to: email,
         subject,
+        text,
         html,
+        ...(replyToEmail ? { replyTo: replyToEmail } : {}),
         secret: process.env.GMAIL_WEBHOOK_SECRET || '',
       }),
     });
-    const text = await res.text().catch(() => '');
+    const textRes = await res.text().catch(() => '');
     let parsed = null;
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(textRes);
     } catch {}
     if (!res.ok || !parsed?.ok) {
-      const hint = text.includes('accounts.google.com')
+      const hint = textRes.includes('accounts.google.com')
         ? 'Google Apps Script requires "Who has access: Anyone" in Deploy settings.'
-        : text.replace(/<[^>]+>/g, ' ').trim().slice(0, 120);
+        : textRes.replace(/<[^>]+>/g, ' ').trim().slice(0, 120);
       throw new AppError(`Gmail Webhook failed (${res.status}): ${hint || 'Invalid response'}`, 502);
     }
     return { delivered: true, provider: 'gmail-webhook' };
   }
 
   if (process.env.RESEND_API_KEY) {
-    const from = process.env.EMAIL_FROM || 'MHA Shopping <onboarding@resend.dev>';
+    const from = process.env.EMAIL_FROM || 'MHA Online Shopping <onboarding@resend.dev>';
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to: [email], subject, html }),
+      body: JSON.stringify({
+        from,
+        to: [email],
+        ...(replyToEmail ? { reply_to: replyToEmail } : {}),
+        subject,
+        text,
+        html,
+        headers: transactionalHeaders,
+      }),
     });
     if (!res.ok) {
       const errBody = await res.text().catch(() => '');
@@ -64,7 +137,9 @@ async function sendEmailOtp(email, code, purpose) {
   }
 
   if (process.env.BREVO_API_KEY) {
-    const senderEmail = process.env.EMAIL_FROM || process.env.GMAIL_USER || 'noreply@mha-shop.com';
+    const senderEmail = extractEmailAddress(
+      process.env.EMAIL_FROM || process.env.GMAIL_USER || process.env.SUPPORT_EMAIL || 'support@mha-shop.com'
+    );
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
@@ -74,8 +149,11 @@ async function sendEmailOtp(email, code, purpose) {
       body: JSON.stringify({
         sender: { name: 'MHA Online Shopping', email: senderEmail },
         to: [{ email }],
+        ...(replyToEmail ? { replyTo: { email: replyToEmail, name: 'MHA Online Shopping' } } : {}),
         subject,
+        textContent: text,
         htmlContent: html,
+        headers: transactionalHeaders,
       }),
     });
     if (!res.ok) {
@@ -100,8 +178,11 @@ async function sendEmailOtp(email, code, purpose) {
       await transporter.sendMail({
         from: process.env.EMAIL_FROM || `MHA Online Shopping <${process.env.GMAIL_USER}>`,
         to: email,
+        ...(replyToEmail ? { replyTo: replyToEmail } : {}),
         subject,
+        text,
         html,
+        headers: transactionalHeaders,
       });
       return { delivered: true, provider: 'gmail' };
     } catch (err) {
@@ -132,8 +213,11 @@ async function sendEmailOtp(email, code, purpose) {
       await transporter.sendMail({
         from: process.env.EMAIL_FROM || `MHA Online Shopping <${process.env.SMTP_USER}>`,
         to: email,
+        ...(replyToEmail ? { replyTo: replyToEmail } : {}),
         subject,
+        text,
         html,
+        headers: transactionalHeaders,
       });
       return { delivered: true, provider: 'smtp' };
     } catch (err) {

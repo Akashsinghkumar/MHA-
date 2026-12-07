@@ -37,6 +37,9 @@ export default function MlmManagementPage({ section = 'units' }) {
   const [loading, setLoading] = useState(true);
   const [closingBusy, setClosingBusy] = useState(false);
   const [selectedRewardMember, setSelectedRewardMember] = useState(null);
+  const [unitDetail, setUnitDetail] = useState(null);
+  const [unitDetailLoading, setUnitDetailLoading] = useState(false);
+  const [unitDetailError, setUnitDetailError] = useState('');
   const admin = getAdminUser();
   const canFinance =
     admin?.role === 'SUPER_ADMIN' ||
@@ -85,6 +88,20 @@ export default function MlmManagementPage({ section = 'units' }) {
       setError(err.message || 'Fund CTO closing failed.');
     } finally {
       setClosingBusy(false);
+    }
+  }
+
+  async function openUnitDetail(memberId) {
+    setUnitDetailLoading(true);
+    setUnitDetailError('');
+    setUnitDetail(null);
+    try {
+      const res = await apiFetch(`/admin/mlm-overview/member/${memberId}`);
+      setUnitDetail(res);
+    } catch (err) {
+      setUnitDetailError(err.message || 'Failed to load unit details.');
+    } finally {
+      setUnitDetailLoading(false);
     }
   }
 
@@ -142,10 +159,110 @@ export default function MlmManagementPage({ section = 'units' }) {
           </div>
 
           <h3>Members Units &amp; Carry Forward ({data.members?.length ?? 0})</h3>
+          {unitDetailError && <div className="err">{unitDetailError}</div>}
+          {unitDetailLoading && <p style={{ color: 'var(--mut)', fontSize: '13px' }}>Loading member unit calculation…</p>}
+
+          {unitDetail && (
+            <div className="card-box" style={{ borderColor: 'var(--teal)', marginBottom: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                <div>
+                  <h4 style={{ margin: 0, color: 'var(--teal)' }}>
+                    Units &amp; Carry Forward Detail — {unitDetail.member?.name} ({unitDetail.member?.referralCode})
+                  </h4>
+                  <small style={{ color: '#64748b' }}>
+                    {unitDetail.member?.phone} {unitDetail.member?.email ? `· ${unitDetail.member.email}` : ''}
+                  </small>
+                </div>
+                <button type="button" className="btn sm ghost" onClick={() => setUnitDetail(null)}>
+                  Close
+                </button>
+              </div>
+
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '12px', fontSize: '13px', lineHeight: 1.55 }}>
+                <strong>Calculation Rule:</strong> Every <strong>{inr(unitDetail.unitValueInr || 5000)}</strong> of paid shopping equals <strong>1 Unit</strong>.
+                On each paid order: <code>Combined = Previous Carry Forward + Order Total</code> → <code>Units = floor(Combined / {inr(unitDetail.unitValueInr || 5000)})</code> and <code>New Carry Forward = Combined % {inr(unitDetail.unitValueInr || 5000)}</code>.
+                Carry forward automatically adds to the member&apos;s next paid order until it reaches {inr(unitDetail.unitValueInr || 5000)}.
+              </div>
+
+              <div className="kpis" style={{ marginBottom: '14px' }}>
+                <div className="kpi">
+                  <div className="l">Total Paid Shopping</div>
+                  <div className="v">{inr(unitDetail.member?.totalPaidShopping ?? 0)}</div>
+                </div>
+                <div className="kpi">
+                  <div className="l">Total Units</div>
+                  <div className="v">{unitDetail.member?.totalUnits ?? 0}</div>
+                </div>
+                <div className="kpi">
+                  <div className="l">Current Carry Forward</div>
+                  <div className="v">{inr(unitDetail.member?.carryForward ?? 0)}</div>
+                </div>
+                <div className="kpi">
+                  <div className="l">Needed for Next Unit</div>
+                  <div className="v">{inr(unitDetail.member?.remainingForNextUnit ?? 5000)}</div>
+                </div>
+              </div>
+
+              <h4 style={{ margin: '0 0 8px' }}>Order-by-Order Calculation ({unitDetail.orderTimeline?.length ?? 0})</h4>
+              <div className="table-wrap" style={{ marginBottom: '14px' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order</th>
+                      <th>Date</th>
+                      <th>Order Amount</th>
+                      <th>Prev Carry Forward</th>
+                      <th>Combined Pool</th>
+                      <th>Units Added</th>
+                      <th>New Carry Forward</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unitDetail.orderTimeline?.length ? unitDetail.orderTimeline.map((o) => (
+                      <tr key={o.id}>
+                        <td><code>{o.orderNumber}</code></td>
+                        <td>{new Date(o.createdAt).toLocaleDateString()}</td>
+                        <td><b>{inr(o.orderTotal)}</b></td>
+                        <td>{inr(o.previousCarryForward)}</td>
+                        <td>{inr(o.combinedAmount)}</td>
+                        <td><b>+{o.unitsAwarded}</b></td>
+                        <td><b>{inr(o.newCarryForward)}</b></td>
+                      </tr>
+                    )) : (
+                      <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No paid orders yet for this member.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <h4 style={{ margin: '0 0 8px' }}>Units Issued ({unitDetail.units?.length ?? 0})</h4>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Unit #</th><th>Created Date</th><th>Earned</th><th>Max Cap</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {unitDetail.units?.length ? unitDetail.units.map((u) => (
+                      <tr key={u.id}>
+                        <td><b>Unit #{u.unitNumber}</b></td>
+                        <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                        <td>{inr(u.earnedAmount)}</td>
+                        <td>{inr(u.maxCap)}</td>
+                        <td><span className="badge">{u.isCapped ? 'Capped' : 'Active'}</span></td>
+                      </tr>
+                    )) : (
+                      <tr><td colSpan={5} style={{ textAlign: 'center', color: '#64748b' }}>No units issued yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <div className="table-wrap" style={{ marginBottom: '18px' }}>
             <table>
               <thead>
-                <tr><th>Member</th><th>Ref Code</th><th>Units</th><th>Carry Forward</th></tr>
+                <tr><th>Member</th><th>Ref Code</th><th>Units</th><th>Carry Forward</th><th>Action</th></tr>
               </thead>
               <tbody>
                 {(data.members || []).map((m) => (
@@ -154,6 +271,15 @@ export default function MlmManagementPage({ section = 'units' }) {
                     <td><code>{m.referralCode}</code></td>
                     <td><b>{m._count?.units ?? 0}</b></td>
                     <td>{inr(m.carryForward)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn sm teal"
+                        onClick={() => openUnitDetail(m.id)}
+                      >
+                        View Detail
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
