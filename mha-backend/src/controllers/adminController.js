@@ -30,6 +30,26 @@ async function logAdminAction(adminId, action, details, ip) {
   }
 }
 
+function parseDeviceLabel(uaRaw) {
+  const ua = String(uaRaw || '');
+  if (!ua) return 'Unknown Device';
+  let browser = 'Browser';
+  if (ua.includes('Edg/')) browser = 'Edge';
+  else if (ua.includes('OPR/') || ua.includes('Opera')) browser = 'Opera';
+  else if (ua.includes('Chrome/')) browser = 'Chrome';
+  else if (ua.includes('Firefox/')) browser = 'Firefox';
+  else if (ua.includes('Safari/')) browser = 'Safari';
+
+  let os = 'Desktop';
+  if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS Mobile';
+  else if (/Android/i.test(ua)) os = 'Android Mobile';
+  else if (/Windows/i.test(ua)) os = 'Windows Desktop';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'Mac';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  return `${browser} on ${os}`;
+}
+
 // ==================== AUTH & DASHBOARD ====================
 
 function hasHttpsEmailProvider() {
@@ -99,7 +119,8 @@ export async function adminLogin(req, res, next) {
       expiresIn: env.adminJwtExpiresIn,
     });
 
-    await logAdminAction(admin.id, 'ADMIN_LOGIN', `Signed in as ${admin.username}`, req.ip);
+    const deviceLabel = parseDeviceLabel(req.headers['user-agent']);
+    await logAdminAction(admin.id, 'ADMIN_LOGIN', `Signed in as ${admin.username} · Device: ${deviceLabel}`, req.ip);
 
     res.json({
       admin: {
@@ -117,7 +138,7 @@ export async function adminLogin(req, res, next) {
   }
 }
 
-async function issueAdminSocialSession(email, providerLabel, ip) {
+async function issueAdminSocialSession(email, providerLabel, ip, userAgent) {
   if (!email) {
     throw new AppError('Verified email is required for Admin Sign-In.', 400);
   }
@@ -142,7 +163,8 @@ async function issueAdminSocialSession(email, providerLabel, ip) {
     expiresIn: env.adminJwtExpiresIn,
   });
 
-  await logAdminAction(admin.id, 'ADMIN_LOGIN', `${providerLabel} as ${admin.username} (${email})`, ip);
+  const deviceLabel = parseDeviceLabel(userAgent);
+  await logAdminAction(admin.id, 'ADMIN_LOGIN', `${providerLabel} as ${admin.username} (${email}) · Device: ${deviceLabel}`, ip);
 
   return {
     admin: {
@@ -161,7 +183,7 @@ export async function adminGoogleLogin(req, res, next) {
   try {
     const { idToken } = req.body;
     const profile = await verifyGoogleIdToken(idToken);
-    res.json(await issueAdminSocialSession(profile.email, 'Google Sign-In', req.ip));
+    res.json(await issueAdminSocialSession(profile.email, 'Google Sign-In', req.ip, req.headers['user-agent']));
   } catch (err) {
     next(err);
   }
@@ -174,7 +196,7 @@ export async function adminFirebaseLogin(req, res, next) {
     if (!profile.emailVerified) {
       throw new AppError('Your Gmail account email is not verified.', 401);
     }
-    res.json(await issueAdminSocialSession(profile.email, 'Firebase Google Sign-In', req.ip));
+    res.json(await issueAdminSocialSession(profile.email, 'Firebase Google Sign-In', req.ip, req.headers['user-agent']));
   } catch (err) {
     next(err);
   }
@@ -1185,30 +1207,52 @@ export async function adminGetLogs(req, res, next) {
   try {
     const roleFilter = String(req.query?.role || '').trim().toUpperCase();
     const adminIdFilter = req.query?.adminId ? Number(req.query.adminId) : null;
-    const todayOnly = req.query?.today === 'true';
+    const period = String(req.query?.period || (req.query?.today === 'true' ? 'today' : 'all')).trim().toLowerCase();
+    const dateParam = String(req.query?.date || '').trim();
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
+    let createdAtFilter;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      const dayStart = new Date(`${dateParam}T00:00:00.000Z`);
+      const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+      createdAtFilter = { gte: dayStart, lt: dayEnd };
+    } else if (period === 'today') {
+      createdAtFilter = { gte: startOfToday };
+    } else if (period === '7days') {
+      createdAtFilter = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
+    } else if (period === '30days') {
+      createdAtFilter = { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
+    }
+
     const where = {
       ...(adminIdFilter ? { adminId: adminIdFilter } : {}),
-      ...(todayOnly ? { createdAt: { gte: startOfToday } } : {}),
+      ...(createdAtFilter ? { createdAt: createdAtFilter } : {}),
       ...(roleFilter && ['SUPER_ADMIN', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE'].includes(roleFilter)
         ? { admin: { role: roleFilter } }
         : {}),
     };
 
-    const [logs, todayLogs] = await Promise.all([
+    const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
+
+    const [logs, todayLogs, recentLogins] = await Promise.all([
       prisma.adminLog.findMany({
         where,
         include: { admin: { select: { id: true, username: true, email: true, role: true } } },
         orderBy: { createdAt: 'desc' },
-        take: 300,
+        take: 1000,
       }),
       prisma.adminLog.findMany({
         where: { createdAt: { gte: startOfToday } },
         include: { admin: { select: { id: true, username: true, role: true } } },
         orderBy: { createdAt: 'desc' },
+      }),
+      prisma.adminLog.findMany({
+        where: { action: 'ADMIN_LOGIN', createdAt: { gte: twelveHoursAgo } },
+        include: { admin: { select: { id: true, username: true, email: true, role: true, isActive: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
       }),
     ]);
 
@@ -1220,7 +1264,32 @@ export async function adminGetLogs(req, res, next) {
       }
     }
 
-    res.json({ logs, todaySummary: { totalToday: todayLogs.length, roleCounts } });
+    const sessionMap = new Map();
+    for (const l of recentLogins) {
+      if (!l.admin?.isActive) continue;
+      const devMatch = String(l.details || '').match(/Device:\s*(.+)$/);
+      const device = devMatch ? devMatch[1].trim() : 'Browser Session';
+      const ip = l.ip || '—';
+      const key = `${l.adminId}|${device}|${ip}`;
+      if (!sessionMap.has(key)) {
+        sessionMap.set(key, {
+          id: l.id,
+          adminId: l.adminId,
+          username: l.admin.username,
+          email: l.admin.email,
+          role: l.admin.role,
+          device,
+          ip,
+          loginAt: l.createdAt,
+        });
+      }
+    }
+
+    res.json({
+      logs,
+      activeSessions: Array.from(sessionMap.values()),
+      todaySummary: { totalToday: todayLogs.length, roleCounts },
+    });
   } catch (err) {
     next(err);
   }

@@ -41,10 +41,12 @@ export default function SettingsPage() {
 
   const [settings, setSettings] = useState({});
   const [logs, setLogs] = useState([]);
+  const [activeSessions, setActiveSessions] = useState([]);
   const [todaySummary, setTodaySummary] = useState({ totalToday: 0, roleCounts: {} });
   const [logRoleFilter, setLogRoleFilter] = useState('ALL');
   const [logAdminFilter, setLogAdminFilter] = useState('');
-  const [logTodayOnly, setLogTodayOnly] = useState(true);
+  const [logPeriod, setLogPeriod] = useState('today');
+  const [logDate, setLogDate] = useState('');
   const [msg, setMsg] = useState('');
   const [loadErr, setLoadErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -65,14 +67,23 @@ export default function SettingsPage() {
   const [pwMsg, setPwMsg] = useState('');
   const [pwErr, setPwErr] = useState('');
 
-  async function load(roleOverride = logRoleFilter, adminOverride = logAdminFilter, todayOverride = logTodayOnly) {
+  async function load(
+    roleOverride = logRoleFilter,
+    adminOverride = logAdminFilter,
+    periodOverride = logPeriod,
+    dateOverride = logDate
+  ) {
     setLoadErr('');
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (roleOverride && roleOverride !== 'ALL') qs.set('role', roleOverride);
       if (adminOverride) qs.set('adminId', adminOverride);
-      if (todayOverride) qs.set('today', 'true');
+      if (dateOverride) {
+        qs.set('date', dateOverride);
+      } else if (periodOverride) {
+        qs.set('period', periodOverride);
+      }
 
       const [sRes, lRes, stRes] = await Promise.all([
         canSettings ? apiFetch('/admin/settings') : Promise.resolve(null),
@@ -82,6 +93,7 @@ export default function SettingsPage() {
       if (sRes?.settings) setSettings(sRes.settings);
       if (lRes) {
         setLogs(lRes.logs || []);
+        setActiveSessions(lRes.activeSessions || []);
         if (lRes.todaySummary) setTodaySummary(lRes.todaySummary);
       }
       if (stRes?.staff) setStaffList(stRes.staff);
@@ -90,6 +102,29 @@ export default function SettingsPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function downloadExcelCsv() {
+    if (!logs.length) return;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Date & Time', 'Staff Username', 'Role', 'Action', 'Details', 'IP Address'];
+    const rows = logs.map((l) => [
+      new Date(l.createdAt).toLocaleString(),
+      l.admin?.username || '',
+      l.admin?.role || '',
+      l.action || '',
+      l.details || '',
+      l.ip || '',
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const tag = logDate || logPeriod || 'logs';
+    a.download = `mha-admin-logs-${tag}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   useEffect(() => { load(); }, []);
@@ -459,7 +494,7 @@ export default function SettingsPage() {
                         onClick={() => {
                           setLogRoleFilter(s.role);
                           setLogAdminFilter(String(s.id));
-                          load(s.role, String(s.id), logTodayOnly);
+                          load(s.role, String(s.id), logPeriod, logDate);
                         }}
                       >
                         Activity
@@ -516,7 +551,38 @@ export default function SettingsPage() {
 
       {canLogs && (
         <>
-          <h3>Staff &amp; Role Activity Monitor ({logTodayOnly ? 'Today' : 'All Recent'} — {logs.length} actions)</h3>
+          <h3>Active Admin Devices &amp; Sessions (Last 12h — {activeSessions.length})</h3>
+          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+            <table>
+              <thead>
+                <tr><th>Admin / Staff</th><th>Role</th><th>Device &amp; Browser</th><th>IP Address</th><th>Login Time</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {activeSessions.length ? activeSessions.map((ses) => (
+                  <tr key={ses.id}>
+                    <td><b>{ses.username}</b><br /><small style={{ color: 'var(--mut)' }}>{ses.email}</small></td>
+                    <td><span className="badge">{ses.role}</span></td>
+                    <td>{ses.device}</td>
+                    <td><code>{ses.ip}</code></td>
+                    <td>{new Date(ses.loginAt).toLocaleString()}</td>
+                    <td><span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>Active</span></td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--mut)' }}>No active admin sessions recorded in the last 12 hours.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+            <h3 style={{ margin: 0 }}>
+              Staff &amp; Role Activity Monitor ({logDate || (logPeriod === '7days' ? 'Last 7 Days' : logPeriod === '30days' ? 'Last 30 Days' : logPeriod === 'today' ? 'Today' : 'All Recent')} — {logs.length} actions)
+            </h3>
+            <button type="button" className="btn teal sm" disabled={!logs.length} onClick={downloadExcelCsv}>
+              Download Excel (.csv)
+            </button>
+          </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '12px' }}>
         {[
           ['MANAGER', 'Manager Today'],
@@ -534,18 +600,18 @@ export default function SettingsPage() {
                 const nextRole = active ? 'ALL' : roleKey;
                 setLogRoleFilter(nextRole);
                 setLogAdminFilter('');
-                load(nextRole, '', logTodayOnly);
+                load(nextRole, '', logPeriod, logDate);
               }}
               style={{
                 textAlign: 'left',
                 cursor: 'pointer',
-                borderColor: active ? 'var(--teal)' : undefined,
-                background: active ? '#f0fdf4' : undefined,
+                borderColor: active ? 'var(--brand)' : undefined,
+                background: active ? 'var(--sf2)' : undefined,
                 padding: '12px',
               }}
             >
-              <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 700 }}>{roleTitle}</div>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--mut)', fontWeight: 700 }}>{roleTitle}</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--ink)', marginTop: '2px' }}>
                 {todaySummary?.roleCounts?.[roleKey] ?? 0}
               </div>
             </button>
@@ -553,7 +619,7 @@ export default function SettingsPage() {
         })}
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
         {['ALL', 'MANAGER', 'SUPPORT_STAFF', 'FINANCE', 'SUPER_ADMIN'].map((r) => (
           <button
             key={r}
@@ -562,7 +628,7 @@ export default function SettingsPage() {
             onClick={() => {
               setLogRoleFilter(r);
               setLogAdminFilter('');
-              load(r, '', logTodayOnly);
+              load(r, '', logPeriod, logDate);
             }}
           >
             {r === 'ALL' ? 'All 4 Roles' : r}
@@ -575,9 +641,9 @@ export default function SettingsPage() {
             onChange={(e) => {
               const nextAdmin = e.target.value;
               setLogAdminFilter(nextAdmin);
-              load(logRoleFilter, nextAdmin, logTodayOnly);
+              load(logRoleFilter, nextAdmin, logPeriod, logDate);
             }}
-            style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+            style={{ width: 'auto', padding: '6px 10px', borderRadius: '8px', fontSize: '13px' }}
           >
             <option value="">All Staff Members</option>
             {staffList.map((s) => (
@@ -585,24 +651,47 @@ export default function SettingsPage() {
             ))}
           </select>
         )}
+      </div>
 
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, marginLeft: 'auto', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={logTodayOnly}
-            onChange={(e) => {
-              const nextToday = e.target.checked;
-              setLogTodayOnly(nextToday);
-              load(logRoleFilter, logAdminFilter, nextToday);
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+        {[
+          ['today', 'Today'],
+          ['7days', 'Last 7 Days'],
+          ['30days', 'Last 30 Days (1 Month)'],
+          ['all', 'All Time'],
+        ].map(([pKey, pLabel]) => (
+          <button
+            key={pKey}
+            type="button"
+            className={`btn sm ${!logDate && logPeriod === pKey ? '' : 'ghost'}`}
+            onClick={() => {
+              setLogDate('');
+              setLogPeriod(pKey);
+              load(logRoleFilter, logAdminFilter, pKey, '');
             }}
+          >
+            {pLabel}
+          </button>
+        ))}
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', margin: '0 0 0 auto', fontSize: '13px', fontWeight: 600 }}>
+          <span>Day-by-Day Date:</span>
+          <input
+            type="date"
+            value={logDate}
+            onChange={(e) => {
+              const nextDate = e.target.value;
+              setLogDate(nextDate);
+              load(logRoleFilter, logAdminFilter, logPeriod, nextDate);
+            }}
+            style={{ width: 'auto', padding: '5px 8px', fontSize: '13px' }}
           />
-          <span>Today Only</span>
         </label>
       </div>
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Time</th><th>Staff</th><th>Role</th><th>Action</th><th>Details</th></tr></thead>
+          <thead><tr><th>Time</th><th>Staff</th><th>Role</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
           <tbody>
             {logs.length ? logs.map((l) => (
               <tr key={l.id}>
@@ -611,9 +700,10 @@ export default function SettingsPage() {
                 <td><span className="badge">{l.admin?.role || '—'}</span></td>
                 <td><b>{l.action}</b></td>
                 <td>{l.details || ''}</td>
+                <td><code>{l.ip || '—'}</code></td>
               </tr>
             )) : (
-              <tr><td colSpan={5} style={{ textAlign: 'center', color: '#64748b' }}>No activity recorded for this filter.</td></tr>
+              <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--mut)' }}>No activity recorded for this filter.</td></tr>
             )}
           </tbody>
         </table>
