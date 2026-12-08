@@ -2,6 +2,36 @@ import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import prisma from '../config/db.js';
 
+const liveAdminPresence = new Map();
+
+function parseDeviceLabel(uaRaw) {
+  const ua = String(uaRaw || '');
+  if (!ua) return 'Unknown Device';
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+
+  let os = 'Desktop';
+  if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/Android/i.test(ua)) os = /Mobile/i.test(ua) ? 'Android Phone' : 'Android Tablet';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X/i.test(ua)) os = 'Mac';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  return `${browser} on ${os}`;
+}
+
+export function getLiveAdminPresence() {
+  return liveAdminPresence;
+}
+
+export function clearLiveAdminPresence(adminId) {
+  liveAdminPresence.delete(Number(adminId));
+}
+
 /**
  * Verifies admin JWT token (separate secret from customer tokens).
  */
@@ -30,8 +60,16 @@ export async function requireAdmin(req, res, next) {
     });
 
     if (!admin || !admin.isActive) {
+      liveAdminPresence.delete(Number(payload.adminId));
       return res.status(401).json({ error: 'Admin account inactive or not found' });
     }
+
+    const forwardedIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    liveAdminPresence.set(admin.id, {
+      lastSeenAt: new Date(),
+      device: parseDeviceLabel(req.headers['user-agent']),
+      ip: forwardedIp || req.ip || '—',
+    });
 
     const perms = Array.isArray(admin.permissions)
       ? admin.permissions

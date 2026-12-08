@@ -42,16 +42,21 @@ export default function AdminLayout({ onLogout }) {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/admin/me')
-      .then((res) => {
-        if (active && res?.admin) {
-          setAdminUser(res.admin);
-          setAdmin(res.admin);
-        }
-      })
-      .catch(() => {});
+    const syncMe = () => {
+      apiFetch('/admin/me')
+        .then((res) => {
+          if (active && res?.admin) {
+            setAdminUser(res.admin);
+            setAdmin(res.admin);
+          }
+        })
+        .catch(() => {});
+    };
+    syncMe();
+    const timer = setInterval(syncMe, 15000);
     return () => {
       active = false;
+      clearInterval(timer);
     };
   }, []);
 

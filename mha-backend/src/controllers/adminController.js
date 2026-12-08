@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/db.js';
 import env from '../config/env.js';
+import { clearLiveAdminPresence, getLiveAdminPresence } from '../middleware/adminAuth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
 import { createAndSendOtp, verifyOtpCode } from '../services/otpService.js';
@@ -322,19 +323,55 @@ function resolveStaffPermissions(role, customPermissions) {
 
 export async function adminListStaff(_req, res, next) {
   try {
-    const staff = await prisma.adminUser.findMany({
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        permissions: true,
-        isActive: true,
-        lastLoginAt: true,
-        createdAt: true,
-      },
-      orderBy: { id: 'asc' },
+    const [staffRows, loginLogs] = await Promise.all([
+      prisma.adminUser.findMany({
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          role: true,
+          permissions: true,
+          isActive: true,
+          lastLoginAt: true,
+          createdAt: true,
+        },
+        orderBy: { id: 'asc' },
+      }),
+      prisma.adminLog.findMany({
+        where: { action: 'ADMIN_LOGIN' },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        select: { adminId: true, details: true, ip: true, createdAt: true },
+      }),
+    ]);
+
+    const latestLoginByAdmin = new Map();
+    for (const log of loginLogs) {
+      if (!latestLoginByAdmin.has(log.adminId)) {
+        const devMatch = String(log.details || '').match(/Device:\s*(.+)$/);
+        latestLoginByAdmin.set(log.adminId, {
+          device: devMatch ? devMatch[1].trim() : 'Browser Session',
+          ip: log.ip || '—',
+          loginAt: log.createdAt,
+        });
+      }
+    }
+
+    const presenceMap = getLiveAdminPresence();
+    const nowMs = Date.now();
+    const staff = staffRows.map((s) => {
+      const live = presenceMap.get(s.id);
+      const loginInfo = latestLoginByAdmin.get(s.id);
+      const isOnline = Boolean(s.isActive && live && nowMs - live.lastSeenAt.getTime() < 45000);
+      return {
+        ...s,
+        isOnline,
+        lastActiveAt: live?.lastSeenAt || s.lastLoginAt || loginInfo?.loginAt || null,
+        lastDevice: live?.device || loginInfo?.device || '—',
+        lastIp: live?.ip || loginInfo?.ip || '—',
+      };
     });
+
     res.json({ staff });
   } catch (err) {
     next(err);
@@ -376,7 +413,11 @@ export async function adminUpdateStaff(req, res, next) {
       select: { id: true, username: true, email: true, role: true, permissions: true, isActive: true, lastLoginAt: true },
     });
 
-    await logAdminAction(req.admin.id, 'ADMIN_STAFF_UPDATE', `Updated staff ${updated.username} (${updated.role})`, req.ip);
+    if (!updated.isActive) {
+      clearLiveAdminPresence(id);
+    }
+
+    await logAdminAction(req.admin.id, 'ADMIN_STAFF_UPDATE', `Updated staff ${updated.username} (${updated.role}) · Active=${updated.isActive}`, req.ip);
     res.json({ admin: updated, message: 'Staff admin updated.' });
   } catch (err) {
     next(err);
@@ -396,6 +437,7 @@ export async function adminDeleteStaff(req, res, next) {
       prisma.adminLog.deleteMany({ where: { adminId: id } }),
       prisma.adminUser.delete({ where: { id } }),
     ]);
+    clearLiveAdminPresence(id);
     await logAdminAction(req.admin.id, 'ADMIN_STAFF_DELETE', `Deleted staff ${existing.username} (${existing.role})`, req.ip);
     res.json({ message: `Deleted staff admin ${existing.username}` });
   } catch (err) {

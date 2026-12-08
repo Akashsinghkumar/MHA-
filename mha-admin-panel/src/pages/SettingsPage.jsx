@@ -129,6 +129,35 @@ export default function SettingsPage() {
 
   useEffect(() => { load(); }, []);
 
+  useEffect(() => {
+    if (!isSuperAdmin && !canLogs) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const qs = new URLSearchParams();
+        if (logRoleFilter && logRoleFilter !== 'ALL') qs.set('role', logRoleFilter);
+        if (logAdminFilter) qs.set('adminId', logAdminFilter);
+        if (logDate) {
+          qs.set('date', logDate);
+        } else if (logPeriod) {
+          qs.set('period', logPeriod);
+        }
+        const [lRes, stRes] = await Promise.all([
+          canLogs ? apiFetch(`/admin/logs${qs.toString() ? `?${qs.toString()}` : ''}`) : Promise.resolve(null),
+          isSuperAdmin ? apiFetch('/admin/staff') : Promise.resolve(null),
+        ]);
+        if (lRes) {
+          setLogs(lRes.logs || []);
+          setActiveSessions(lRes.activeSessions || []);
+          if (lRes.todaySummary) setTodaySummary(lRes.todaySummary);
+        }
+        if (stRes?.staff) setStaffList(stRes.staff);
+      } catch {
+        // Silent background refresh
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isSuperAdmin, canLogs, logRoleFilter, logAdminFilter, logPeriod, logDate]);
+
   async function updateProfile(e) {
     e.preventDefault();
     setProfileMsg('');
@@ -196,8 +225,26 @@ export default function SettingsPage() {
     }
   }
 
+  async function toggleStaffActive(s) {
+    const nextActive = !s.isActive;
+    const actionWord = nextActive ? 'Activate' : 'Deactivate';
+    if (!confirm(`${actionWord} staff admin "${s.username}"?`)) return;
+    setStaffMsg('');
+    setStaffErr('');
+    try {
+      const res = await apiFetch(`/admin/staff/${s.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      setStaffMsg(res.message || `${s.username} is now ${nextActive ? 'Active' : 'Inactive'}.`);
+      load();
+    } catch (err) {
+      setStaffErr(err.message);
+    }
+  }
+
   async function deleteStaff(s) {
-    if (!confirm(`Delete staff admin "${s.username}"?`)) return;
+    if (!confirm(`Permanently delete staff admin "${s.username}" from database? This cannot be undone.`)) return;
     setStaffMsg('');
     setStaffErr('');
     try {
@@ -463,10 +510,13 @@ export default function SettingsPage() {
             </form>
           )}
 
-          <h3>Manage Admin Access Accounts ({staffList.length})</h3>
-          <div className="table-wrap" style={{ marginBottom: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>Manage Admin Access Accounts ({staffList.length})</h3>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: '#059669' }}>● Live (auto-refresh every 10s)</span>
+          </div>
+          <div className="table-wrap" style={{ marginBottom: '18px', marginTop: '10px' }}>
             <table>
-              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Live / Status</th><th>Device &amp; IP</th><th>Last Login / Active</th><th>Actions</th></tr></thead>
               <tbody>
                 {staffList.map((s) => (
                   <tr key={s.id}>
@@ -478,8 +528,25 @@ export default function SettingsPage() {
                         ? 'All Access (*)'
                         : (s.permissions || []).join(', ') || 'None'}
                     </td>
-                    <td>{s.isActive ? 'Active' : 'Disabled'}</td>
-                    <td>{s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}</td>
+                    <td>
+                      {!s.isActive ? (
+                        <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>Inactive</span>
+                      ) : s.isOnline ? (
+                        <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>● Online Now</span>
+                      ) : (
+                        <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>Active (Offline)</span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: '12px', minWidth: '140px' }}>
+                      <div><b>{s.lastDevice || '—'}</b></div>
+                      <small style={{ color: '#64748b' }}>IP: <code>{s.lastIp || '—'}</code></small>
+                    </td>
+                    <td style={{ fontSize: '12px' }}>
+                      <div><b>Login:</b> {s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}</div>
+                      {s.lastActiveAt && (
+                        <small style={{ color: '#64748b' }}>Seen: {new Date(s.lastActiveAt).toLocaleTimeString()}</small>
+                      )}
+                    </td>
                     <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       <button
                         type="button"
@@ -500,7 +567,16 @@ export default function SettingsPage() {
                         Activity
                       </button>
                       {s.id !== currentAdmin?.id && (
-                        <button type="button" className="btn sm danger" onClick={() => deleteStaff(s)}>Delete</button>
+                        <>
+                          <button
+                            type="button"
+                            className={`btn sm ${s.isActive ? 'ghost' : 'teal'}`}
+                            onClick={() => toggleStaffActive(s)}
+                          >
+                            {s.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                          <button type="button" className="btn sm danger" onClick={() => deleteStaff(s)}>Delete</button>
+                        </>
                       )}
                     </td>
                   </tr>
