@@ -139,8 +139,16 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     loadInitialData();
     const onFocus = () => loadInitialData();
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadInitialData();
+      }
+    }, 10000);
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadInitialData]);
 
   function addToCart(productId, qty = 1) {

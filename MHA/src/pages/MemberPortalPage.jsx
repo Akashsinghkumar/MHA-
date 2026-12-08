@@ -73,7 +73,15 @@ export default function MemberPortalPage({ section = 'member' }) {
     }
   }
 
-  useEffect(() => { loadMember(); }, [user]);
+  useEffect(() => {
+    loadMember();
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadMember();
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [user]);
 
   useEffect(() => {
     const clean = ifscCode.trim().toUpperCase();
