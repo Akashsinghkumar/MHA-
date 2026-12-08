@@ -406,6 +406,29 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   }
   .drawer-icon-btn:hover { background: var(--sf2) !important; color: var(--brand) !important; }
 }
+@media (max-width: 1024px) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: auto !important;
+    min-width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .perm-options-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 10px 14px !important;
+  }
+  .perm-option-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px !important;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+}
 @media (max-width: 640px) {
   .topbar { padding: 10px 12px; flex-wrap: nowrap; gap: 8px; }
   .topbar h1 { font-size: 15px; }

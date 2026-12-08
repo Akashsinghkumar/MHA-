@@ -358,11 +358,11 @@ export default function SettingsPage() {
                 <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
                   Module Permissions for {staffForm.role}:
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                <div className="perm-options-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
                   {PERMISSION_OPTIONS.map(([key, label]) => {
                     const checked = (staffForm.permissions || []).includes(key);
                     return (
-                      <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                      <label key={key} className="perm-option-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
                         <input
                           type="checkbox"
                           checked={checked}
@@ -431,11 +431,11 @@ export default function SettingsPage() {
                   <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
                     Manage Access Permissions:
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                  <div className="perm-options-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
                     {PERMISSION_OPTIONS.map(([key, label]) => {
                       const checked = (editingStaff.permissions || []).includes(key);
                       return (
-                        <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                        <label key={key} className="perm-option-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
                           <input
                             type="checkbox"
                             checked={checked}
