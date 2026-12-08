@@ -510,11 +510,12 @@ export default function SettingsPage() {
             </form>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0 }}>Manage Admin Access Accounts ({staffList.length})</h3>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#059669' }}>● Live (auto-refresh every 10s)</span>
-          </div>
-          <div className="table-wrap" style={{ marginBottom: '18px', marginTop: '10px' }}>
+          <div className="settings-desktop-full" style={{ marginBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0 }}>Manage Admin Access Accounts ({staffList.length})</h3>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#059669' }}>● Live (auto-refresh every 10s)</span>
+            </div>
+            <div className="table-wrap" style={{ marginTop: '10px' }}>
             <table>
               <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Live / Status</th><th>Device &amp; IP</th><th>Last Login / Active</th><th>Actions</th></tr></thead>
               <tbody>
@@ -583,6 +584,7 @@ export default function SettingsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </>
       )}

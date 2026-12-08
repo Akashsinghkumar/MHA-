@@ -406,6 +406,25 @@ td { padding: 10px 12px; border-top: 1px solid var(--ln); font-size: 13.5px; }
   }
   .drawer-icon-btn:hover { background: var(--sf2) !important; color: var(--brand) !important; }
 }
+@media (min-width: 961px) {
+  .settings-desktop-full {
+    margin-left: -278px;
+    width: calc(100% + 298px);
+    box-sizing: border-box;
+    background: var(--sf);
+    border: 1px solid var(--ln);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    position: relative;
+    z-index: 2;
+  }
+  .settings-desktop-full table th,
+  .settings-desktop-full table td {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+}
 @media (max-width: 1024px) {
   input[type="checkbox"],
   input[type="radio"] {
