@@ -509,13 +509,17 @@ export default function SettingsPage() {
               </div>
             </form>
           )}
+        </>
+      )}
 
-          <div className="settings-desktop-full" style={{ marginBottom: '18px' }}>
+      <div className="settings-desktop-full" style={{ marginTop: '18px' }}>
+        {isSuperAdmin && (
+          <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0 }}>Manage Admin Access Accounts ({staffList.length})</h3>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#059669' }}>● Live (auto-refresh every 10s)</span>
             </div>
-            <div className="table-wrap" style={{ marginTop: '10px' }}>
+            <div className="table-wrap" style={{ marginTop: '10px', marginBottom: '18px' }}>
             <table>
               <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Live / Status</th><th>Device &amp; IP</th><th>Last Login / Active</th><th>Actions</th></tr></thead>
               <tbody>
@@ -585,9 +589,8 @@ export default function SettingsPage() {
               </tbody>
             </table>
           </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
 
       <h3>Change My Admin Password</h3>
       <form onSubmit={changePassword} className="card-box">
@@ -788,6 +791,7 @@ export default function SettingsPage() {
       </div>
         </>
       )}
+      </div>
     </>
   );
 }
