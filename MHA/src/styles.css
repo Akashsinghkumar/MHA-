@@ -784,3 +784,302 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
     padding: 22px 18px;
   }
 }
+
+/* 3-Step KYC Verification Card (Website Magenta/Gold Palette) */
+.kyc-card {
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  margin-top: 18px;
+}
+.kyc-head {
+  background: linear-gradient(135deg, var(--bl), var(--bl2));
+  color: #ffffff;
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kyc-head-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kyc-head-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: grid;
+  place-items: center;
+  color: #ffd24d;
+  flex-shrink: 0;
+}
+.kyc-head h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.kyc-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.88);
+}
+.kyc-status-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #ffd24d;
+  color: #4b173b;
+  letter-spacing: 0.3px;
+}
+.kyc-status-pill.verified {
+  background: #dcfce7;
+  color: #166534;
+}
+.kyc-status-pill.submitted {
+  background: #fef3c7;
+  color: #92400e;
+}
+.kyc-status-pill.rejected {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.kyc-body {
+  padding: 22px;
+}
+.kyc-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  border-bottom: 2px solid var(--ln);
+  margin-bottom: 20px;
+}
+.kyc-step-tab {
+  background: none;
+  border: 0;
+  padding: 10px 6px 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--mut);
+  position: relative;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: color 0.18s ease;
+}
+.kyc-step-tab .kyc-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ln);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+}
+.kyc-step-tab.active {
+  color: var(--bl);
+}
+.kyc-step-tab.active .kyc-step-num {
+  background: var(--bl);
+  color: #ffffff;
+}
+.kyc-step-tab.done .kyc-step-num {
+  background: var(--gr);
+  color: #ffffff;
+}
+.kyc-step-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--bl);
+}
+.kyc-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.kyc-field-full {
+  grid-column: 1 / -1;
+}
+.kyc-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.kyc-input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ln);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.kyc-input:focus {
+  outline: none;
+  border-color: var(--bl);
+  box-shadow: 0 0 0 3px rgba(176, 18, 111, 0.14);
+}
+.kyc-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.kyc-upload-box {
+  border: 2px dashed rgba(176, 18, 111, 0.35);
+  background: rgba(176, 18, 111, 0.04);
+  border-radius: 14px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.kyc-upload-box:hover {
+  border-color: var(--bl);
+  background: rgba(176, 18, 111, 0.08);
+}
+.kyc-upload-box.has-file {
+  border-color: var(--gr);
+  background: rgba(24, 138, 66, 0.06);
+}
+.kyc-upload-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(176, 18, 111, 0.12);
+  color: var(--bl);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+.kyc-upload-box.has-file .kyc-upload-icon {
+  background: rgba(24, 138, 66, 0.14);
+  color: var(--gr);
+}
+.kyc-upload-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--bl);
+}
+.kyc-upload-box.has-file .kyc-upload-title {
+  color: var(--gr);
+}
+.kyc-upload-sub {
+  font-size: 12px;
+  color: var(--mut);
+}
+.kyc-mode-pills {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.kyc-mode-pill {
+  flex: 1;
+  min-width: 140px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ln);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kyc-mode-pill.active {
+  border-color: var(--bl);
+  background: rgba(176, 18, 111, 0.09);
+  color: var(--bl);
+}
+.kyc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+.kyc-btn-primary {
+  background: var(--bl);
+  color: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 24px;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  min-width: 150px;
+}
+.kyc-btn-primary:hover {
+  background: var(--bl2);
+}
+.kyc-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.kyc-btn-back {
+  background: transparent;
+  color: var(--bl);
+  border: 1.5px solid var(--ln);
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kyc-btn-back:hover {
+  border-color: var(--bl);
+}
+@media (max-width: 640px) {
+  .kyc-body {
+    padding: 16px;
+  }
+  .kyc-steps {
+    gap: 4px;
+  }
+  .kyc-step-tab {
+    font-size: 12px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px 10px;
+  }
+  .kyc-field-grid,
+  .kyc-upload-grid {
+    grid-template-columns: 1fr;
+  }
+  .kyc-actions {
+    flex-direction: column-reverse;
+  }
+  .kyc-btn-primary,
+  .kyc-btn-back {
+    width: 100%;
+  }
+}

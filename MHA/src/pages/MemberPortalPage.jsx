@@ -33,6 +33,12 @@ export default function MemberPortalPage({ section = 'member' }) {
   const [ifscInfo, setIfscInfo] = useState(null);
   const [ifscError, setIfscError] = useState('');
   const [kycConsent, setKycConsent] = useState(false);
+  const [kycStep, setKycStep] = useState(1);
+  const [kycDocType, setKycDocType] = useState('PAN & Aadhaar Card');
+  const [kycPayoutMode, setKycPayoutMode] = useState('bank');
+  const [kycDocFile, setKycDocFile] = useState(null);
+  const [kycBankProofFile, setKycBankProofFile] = useState(null);
+  const [kycSubmitting, setKycSubmitting] = useState(false);
 
   async function loadMember() {
     if (!getToken()) return;
@@ -105,27 +111,63 @@ export default function MemberPortalPage({ section = 'member' }) {
     return () => { active = false; };
   }, [ifscCode]);
 
+  function goKycStep(targetStep) {
+    if (targetStep === 2) {
+      if (!/^[A-Z]{5}\d{4}[A-Z]$/i.test(pan.trim())) {
+        toast('Please enter a valid 10-character PAN number (e.g. ABCDE1234F)');
+        return;
+      }
+      if (!/^\d{12}$/.test(aadhaarNumber.trim())) {
+        toast('Please enter a valid 12-digit Aadhaar number');
+        return;
+      }
+    }
+    if (targetStep === 3 && !kycDocFile) {
+      toast('Please upload your PAN / ID proof document');
+      return;
+    }
+    setKycStep(targetStep);
+  }
+
   async function submitKyc(e) {
     e.preventDefault();
     if (!kycConsent) {
       toast('Please confirm the KYC declaration checkbox');
       return;
     }
-    if (!/^\d{12}$/.test(aadhaarNumber.trim())) {
-      toast('Please enter a valid 12-digit Aadhaar number');
+    if (!/^[A-Z]{5}\d{4}[A-Z]$/i.test(pan.trim())) {
+      toast('Please enter a valid 10-character PAN number');
+      setKycStep(1);
       return;
     }
-    if (!bankOrUpi.includes('@') && ifscCode.trim().length !== 11) {
+    if (!/^\d{12}$/.test(aadhaarNumber.trim())) {
+      toast('Please enter a valid 12-digit Aadhaar number');
+      setKycStep(1);
+      return;
+    }
+    if (!kycDocFile) {
+      toast('Please upload your PAN / ID proof document');
+      setKycStep(2);
+      return;
+    }
+    if (!bankOrUpi.trim()) {
+      toast('Please enter your Bank Account Number or UPI ID');
+      return;
+    }
+    if (kycPayoutMode === 'bank' && !bankOrUpi.includes('@') && ifscCode.trim().length !== 11) {
       toast('11-character IFSC Code is required for Bank Account');
       return;
     }
+    setKycSubmitting(true);
     try {
-      const fd = new FormData(e.target);
+      const fd = new FormData();
       fd.set('fullName', user?.name || 'Member');
       fd.set('panNumber', pan.trim().toUpperCase());
       fd.set('aadhaarNumber', aadhaarNumber.trim());
       fd.set('bankOrUpi', bankOrUpi.trim());
       if (ifscCode.trim()) fd.set('ifscCode', ifscCode.trim().toUpperCase());
+      fd.set('document', kycDocFile);
+      if (kycBankProofFile) fd.set('bankProof', kycBankProofFile);
       await apiFetch('/member/kyc', {
         method: 'POST',
         body: fd,
@@ -137,10 +179,15 @@ export default function MemberPortalPage({ section = 'member' }) {
       setIfscCode('');
       setIfscInfo(null);
       setIfscError('');
-      e.target.reset();
+      setKycDocFile(null);
+      setKycBankProofFile(null);
+      setKycConsent(false);
+      setKycStep(1);
       toast('KYC verified & submitted for admin approval');
     } catch (err) {
       toast(err.message);
+    } finally {
+      setKycSubmitting(false);
     }
   }
 
@@ -253,58 +300,253 @@ export default function MemberPortalPage({ section = 'member' }) {
                       </div>
                     ) : <p>No orders placed yet.</p>}
 
-                    <div className="cb">
-                      <h3>KYC Verification</h3>
-                      <form onSubmit={submitKyc}>
-                        <label>PAN Number (10 chars)
-                          <input className="f" value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} maxLength={10} required placeholder="e.g. ABCDE1234F" />
-                        </label>
-                        <label>Aadhaar Number (12 Digits, Compulsory)
-                          <input
-                            className="f"
-                            value={aadhaarNumber}
-                            onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                            minLength={12}
-                            maxLength={12}
-                            required
-                            placeholder="Enter 12-digit Aadhaar number"
-                          />
-                        </label>
-                        <label>Bank Account Number or UPI ID
-                          <input className="f" value={bankOrUpi} onChange={(e) => setBankOrUpi(e.target.value)} required placeholder="9-18 digit Account no. or name@upi" />
-                        </label>
-                        <label>IFSC Code {bankOrUpi.includes('@') ? '(Optional for UPI)' : '(Required for Bank Account)'}
-                          <input
-                            className="f"
-                            value={ifscCode}
-                            onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-                            maxLength={11}
-                            required={!bankOrUpi.includes('@')}
-                            placeholder="e.g. SBIN0001234"
-                          />
-                          {ifscInfo?.bank && (
-                            <small style={{ color: '#15803d', fontWeight: 600, display: 'block', marginTop: '4px' }}>
-                              ✓ {ifscInfo.bank}{ifscInfo.branch ? ` — ${ifscInfo.branch}` : ''}
-                            </small>
+                    <div className="kyc-card">
+                      <div className="kyc-head">
+                        <div className="kyc-head-title">
+                          <div className="kyc-head-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                              <path d="m9 12 2 2 4-4" />
+                            </svg>
+                          </div>
+                          <div>
+                            <h3>KYC Verification</h3>
+                            <p>Complete 3 quick steps to unlock instant payouts &amp; member benefits.</p>
+                          </div>
+                        </div>
+                        <span className={`kyc-status-pill ${String(user.kycStatus || 'Pending').toLowerCase()}`}>
+                          {user.kycStatus || 'Pending'}
+                        </span>
+                      </div>
+
+                      <div className="kyc-body">
+                        <div className="kyc-steps" role="tablist" aria-label="KYC Verification Steps">
+                          {[
+                            [1, 'Personal & ID'],
+                            [2, 'ID Proof Upload'],
+                            [3, 'Bank / UPI Details'],
+                          ].map(([num, label]) => (
+                            <button
+                              key={num}
+                              type="button"
+                              role="tab"
+                              aria-selected={kycStep === num}
+                              className={`kyc-step-tab ${kycStep === num ? 'active' : ''} ${kycStep > num ? 'done' : ''}`}
+                              onClick={() => {
+                                if (num <= kycStep) setKycStep(num);
+                                else goKycStep(num);
+                              }}
+                            >
+                              <span className="kyc-step-num">{kycStep > num ? '✓' : num}</span>
+                              <span>{label}</span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <form onSubmit={submitKyc}>
+                          {kycStep === 1 && (
+                            <>
+                              <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: 'var(--mut)' }}>
+                                Step 1 of 3 — Enter your government-issued PAN &amp; Aadhaar details below.
+                              </p>
+                              <div className="kyc-field-grid">
+                                <label className="kyc-label">
+                                  Full Name
+                                  <input className="kyc-input" value={user.name || ''} readOnly />
+                                </label>
+                                <label className="kyc-label">
+                                  Phone / Email
+                                  <input className="kyc-input" value={user.phone || user.email || ''} readOnly />
+                                </label>
+                                <label className="kyc-label">
+                                  PAN Number (10 Characters)
+                                  <input
+                                    className="kyc-input"
+                                    value={pan}
+                                    onChange={(e) => setPan(e.target.value.toUpperCase())}
+                                    maxLength={10}
+                                    required
+                                    placeholder="e.g. ABCDE1234F"
+                                  />
+                                </label>
+                                <label className="kyc-label">
+                                  Aadhaar Number (12 Digits)
+                                  <input
+                                    className="kyc-input"
+                                    value={aadhaarNumber}
+                                    onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                                    minLength={12}
+                                    maxLength={12}
+                                    required
+                                    placeholder="Enter 12-digit Aadhaar number"
+                                  />
+                                </label>
+                              </div>
+                              <div className="kyc-actions" style={{ justifyContent: 'flex-end' }}>
+                                <button type="button" className="kyc-btn-primary" onClick={() => goKycStep(2)}>
+                                  Next →
+                                </button>
+                              </div>
+                            </>
                           )}
-                          {ifscError && (
-                            <small style={{ color: '#dc2626', fontWeight: 600, display: 'block', marginTop: '4px' }}>
-                              {ifscError}
-                            </small>
+
+                          {kycStep === 2 && (
+                            <>
+                              <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: 'var(--mut)' }}>
+                                Step 2 of 3 — Upload clear photos or PDFs of your ID &amp; Bank proof.
+                              </p>
+                              <label className="kyc-label" style={{ marginBottom: '14px' }}>
+                                Document Type
+                                <select
+                                  className="kyc-input"
+                                  value={kycDocType}
+                                  onChange={(e) => setKycDocType(e.target.value)}
+                                >
+                                  <option value="PAN & Aadhaar Card">PAN &amp; Aadhaar Card (Recommended)</option>
+                                  <option value="PAN Card">PAN Card</option>
+                                  <option value="Aadhaar Card">Aadhaar Card</option>
+                                </select>
+                              </label>
+
+                              <div className="kyc-upload-grid">
+                                <label className={`kyc-upload-box ${kycDocFile ? 'has-file' : ''}`}>
+                                  <input
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => setKycDocFile(e.target.files?.[0] || null)}
+                                  />
+                                  <div className="kyc-upload-icon" aria-hidden="true">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                                      <circle cx="8.5" cy="8.5" r="1.5" />
+                                      <path d="m21 15-5-5L5 21" />
+                                    </svg>
+                                  </div>
+                                  <div className="kyc-upload-title">
+                                    {kycDocFile ? '✓ ID Proof Selected' : 'PAN / ID Proof (Compulsory)'}
+                                  </div>
+                                  <div className="kyc-upload-sub">
+                                    {kycDocFile ? kycDocFile.name : 'Tap to upload front side · JPG, PNG or PDF'}
+                                  </div>
+                                </label>
+
+                                <label className={`kyc-upload-box ${kycBankProofFile ? 'has-file' : ''}`}>
+                                  <input
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => setKycBankProofFile(e.target.files?.[0] || null)}
+                                  />
+                                  <div className="kyc-upload-icon" aria-hidden="true">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                      <polyline points="14 2 14 8 20 8" />
+                                      <line x1="12" y1="18" x2="12" y2="12" />
+                                      <line x1="9" y1="15" x2="15" y2="15" />
+                                    </svg>
+                                  </div>
+                                  <div className="kyc-upload-title">
+                                    {kycBankProofFile ? '✓ Bank Proof Selected' : 'Cancelled Cheque / Passbook'}
+                                  </div>
+                                  <div className="kyc-upload-sub">
+                                    {kycBankProofFile ? kycBankProofFile.name : 'Optional · Supports JPG, PNG and PDF'}
+                                  </div>
+                                </label>
+                              </div>
+
+                              <div className="kyc-actions">
+                                <button type="button" className="kyc-btn-back" onClick={() => setKycStep(1)}>
+                                  ← Back
+                                </button>
+                                <button type="button" className="kyc-btn-primary" onClick={() => goKycStep(3)}>
+                                  Next →
+                                </button>
+                              </div>
+                            </>
                           )}
-                        </label>
-                        <label>Upload PAN / ID Proof (JPG, PNG, PDF)
-                          <input className="f" name="document" type="file" accept="image/*,.pdf" required />
-                        </label>
-                        <label>Upload Cancelled Cheque / Passbook (Optional)
-                          <input className="f" name="bankProof" type="file" accept="image/*,.pdf" />
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0' }}>
-                          <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ width: '16px', height: '16px' }} />
-                          <span>I confirm these documents are genuine and belong to me for KYC &amp; payout verification.</span>
-                        </label>
-                        <button className="mb" type="submit">Submit KYC</button>
-                      </form>
+
+                          {kycStep === 3 && (
+                            <>
+                              <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: 'var(--mut)' }}>
+                                Step 3 of 3 — Choose your payout method and verify bank / UPI details.
+                              </p>
+
+                              <div className="kyc-mode-pills">
+                                <button
+                                  type="button"
+                                  className={`kyc-mode-pill ${kycPayoutMode === 'bank' ? 'active' : ''}`}
+                                  onClick={() => setKycPayoutMode('bank')}
+                                >
+                                  <span>{kycPayoutMode === 'bank' ? '◉' : '○'}</span>
+                                  <span>Bank Account</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`kyc-mode-pill ${kycPayoutMode === 'upi' ? 'active' : ''}`}
+                                  onClick={() => setKycPayoutMode('upi')}
+                                >
+                                  <span>{kycPayoutMode === 'upi' ? '◉' : '○'}</span>
+                                  <span>UPI ID</span>
+                                </button>
+                              </div>
+
+                              <div className="kyc-field-grid">
+                                <label className="kyc-label">
+                                  {kycPayoutMode === 'upi' ? 'UPI ID' : 'Bank Account Number'}
+                                  <input
+                                    className="kyc-input"
+                                    value={bankOrUpi}
+                                    onChange={(e) => setBankOrUpi(e.target.value)}
+                                    required
+                                    placeholder={kycPayoutMode === 'upi' ? 'e.g. yourname@okicici' : 'Enter 9-18 digit Account Number'}
+                                  />
+                                </label>
+                                <label className="kyc-label">
+                                  IFSC Code {kycPayoutMode === 'upi' || bankOrUpi.includes('@') ? '(Optional for UPI)' : '(Required)'}
+                                  <input
+                                    className="kyc-input"
+                                    value={ifscCode}
+                                    onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                                    maxLength={11}
+                                    required={kycPayoutMode === 'bank' && !bankOrUpi.includes('@')}
+                                    placeholder="e.g. SBIN0001234"
+                                  />
+                                  {ifscInfo?.bank && (
+                                    <small style={{ color: '#15803d', fontWeight: 700 }}>
+                                      ✓ {ifscInfo.bank}{ifscInfo.branch ? ` — ${ifscInfo.branch}` : ''}
+                                    </small>
+                                  )}
+                                  {ifscError && (
+                                    <small style={{ color: '#dc2626', fontWeight: 700 }}>
+                                      {ifscError}
+                                    </small>
+                                  )}
+                                </label>
+                              </div>
+
+                              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0 4px', fontSize: '13.5px', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={kycConsent}
+                                  onChange={(e) => setKycConsent(e.target.checked)}
+                                  style={{ width: '17px', height: '17px', accentColor: 'var(--bl)' }}
+                                />
+                                <span>I confirm these documents are genuine and belong to me for KYC &amp; payout verification.</span>
+                              </label>
+
+                              <div className="kyc-actions">
+                                <button type="button" className="kyc-btn-back" onClick={() => setKycStep(2)}>
+                                  ← Back
+                                </button>
+                                <button type="submit" className="kyc-btn-primary" disabled={kycSubmitting}>
+                                  {kycSubmitting ? 'Submitting…' : 'Submit KYC'}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </form>
+                      </div>
                     </div>
                   </>
                 )}
