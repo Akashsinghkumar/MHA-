@@ -139,12 +139,13 @@ export default function GoogleAuthButton({
       return;
     }
 
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
     setBusy(true);
     try {
-      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
       onToken(idToken, 'firebase');
@@ -155,10 +156,6 @@ export default function GoogleAuthButton({
         err?.code === 'auth/operation-not-supported-in-this-environment'
       ) {
         try {
-          const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-          const auth = getAuth(app);
-          const provider = new GoogleAuthProvider();
-          provider.setCustomParameters({ prompt: 'select_account' });
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {
