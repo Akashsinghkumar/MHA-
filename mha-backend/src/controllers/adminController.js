@@ -445,6 +445,75 @@ export async function adminDeleteStaff(req, res, next) {
   }
 }
 
+export async function adminGetStaffDetail(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError('Invalid staff id', 400);
+    }
+
+    const staff = await prisma.adminUser.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        role: true,
+        permissions: true,
+        isActive: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
+    });
+    if (!staff) throw new AppError('Staff admin not found', 404);
+
+    const [recentLogs, latestLoginLog, productsListed, productsUpdated, ordersUpdated, kycReviewed, totalLogs] =
+      await Promise.all([
+        prisma.adminLog.findMany({
+          where: { adminId: id },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+          select: { id: true, action: true, details: true, ip: true, createdAt: true },
+        }),
+        prisma.adminLog.findFirst({
+          where: { adminId: id, action: 'ADMIN_LOGIN' },
+          orderBy: { createdAt: 'desc' },
+          select: { details: true, ip: true, createdAt: true },
+        }),
+        prisma.adminLog.count({ where: { adminId: id, action: 'CREATE_PRODUCT' } }),
+        prisma.adminLog.count({ where: { adminId: id, action: 'UPDATE_PRODUCT' } }),
+        prisma.adminLog.count({ where: { adminId: id, action: 'UPDATE_ORDER' } }),
+        prisma.adminLog.count({ where: { adminId: id, action: 'REVIEW_KYC' } }),
+        prisma.adminLog.count({ where: { adminId: id, action: { notIn: ['ADMIN_LOGIN', 'ADMIN_LOGIN_FAILED'] } } }),
+      ]);
+
+    const devMatch = String(latestLoginLog?.details || '').match(/Device:\s*(.+)$/);
+    const loginDevice = devMatch ? devMatch[1].trim() : 'Browser Session';
+    const live = getLiveAdminPresence().get(id);
+    const isOnline = Boolean(staff.isActive && live && Date.now() - live.lastSeenAt.getTime() < 45000);
+
+    res.json({
+      staff: {
+        ...staff,
+        isOnline,
+        lastActiveAt: live?.lastSeenAt || staff.lastLoginAt || latestLoginLog?.createdAt || null,
+        lastDevice: live?.device || (latestLoginLog ? loginDevice : '—'),
+        lastIp: live?.ip || latestLoginLog?.ip || '—',
+      },
+      stats: {
+        productsListed,
+        productsUpdated,
+        ordersUpdated,
+        kycReviewed,
+        totalChanges: totalLogs,
+      },
+      recentLogs,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function adminChangePassword(req, res, next) {
   try {
     const { currentPassword, newPassword } = req.body;

@@ -11,6 +11,7 @@ import {
   adminChangePassword,
   adminUpdateProfile,
   adminListStaff,
+  adminGetStaffDetail,
   adminUpdateStaff,
   adminDeleteStaff,
   getDashboardStats,
@@ -90,6 +91,7 @@ router.put('/profile', adminUpdateProfile);
 router.put('/change-password', adminChangePassword);
 router.post('/register', requirePermission('*'), adminRegister);
 router.get('/staff', requirePermission('*'), adminListStaff);
+router.get('/staff/:id/details', requirePermission('*'), adminGetStaffDetail);
 router.put('/staff/:id', requirePermission('*'), adminUpdateStaff);
 router.delete('/staff/:id', requirePermission('*'), adminDeleteStaff);
 router.get('/dashboard', getDashboardStats);

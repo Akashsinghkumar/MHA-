@@ -24,6 +24,29 @@ const ROLE_DEFAULT_PERMS = {
   FINANCE: ['orders', 'users', 'kyc', 'finance', 'logs'],
 };
 
+function maskEmail(email) {
+  const str = String(email || '');
+  const [local, domain] = str.split('@');
+  if (!domain) return '••••••••';
+  return `${local.slice(0, 2)}••••••@${domain}`;
+}
+
+function EyeToggleIcon({ open }) {
+  return open ? (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94" />
+      <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 export default function SettingsPage() {
   const [searchParams] = useSearchParams();
   const isDefaultSetup = searchParams.get('setup') === '1';
@@ -53,6 +76,10 @@ export default function SettingsPage() {
 
   const [staffList, setStaffList] = useState([]);
   const [editingStaff, setEditingStaff] = useState(null);
+  const [revealedStaffIds, setRevealedStaffIds] = useState({});
+  const [staffDetail, setStaffDetail] = useState(null);
+  const [staffDetailLoading, setStaffDetailLoading] = useState(false);
+  const [staffDetailErr, setStaffDetailErr] = useState('');
   const [staffForm, setStaffForm] = useState({
     username: '',
     email: '',
@@ -222,6 +249,20 @@ export default function SettingsPage() {
       load();
     } catch (err) {
       setStaffErr(err.message);
+    }
+  }
+
+  async function openStaffDetail(s) {
+    setStaffDetailLoading(true);
+    setStaffDetailErr('');
+    setStaffDetail(null);
+    try {
+      const res = await apiFetch(`/admin/staff/${s.id}/details`);
+      setStaffDetail(res);
+    } catch (err) {
+      setStaffDetailErr(err.message || 'Failed to load staff details.');
+    } finally {
+      setStaffDetailLoading(false);
     }
   }
 
@@ -520,14 +561,123 @@ export default function SettingsPage() {
               </form>
             )}
 
+            {staffDetailErr && <p className="err">{staffDetailErr}</p>}
+            {staffDetailLoading && <p style={{ color: 'var(--mut)', fontSize: '13px', marginTop: '10px' }}>Loading full staff details…</p>}
+            {staffDetail?.staff && (
+              <div className="card-box" style={{ marginTop: '12px', marginBottom: '14px', borderColor: 'var(--brand)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: 'var(--brand)' }}>
+                      Full Account Details — {staffDetail.staff.username} ({staffDetail.staff.role})
+                    </h4>
+                    <small style={{ color: '#64748b' }}>
+                      Email: {revealedStaffIds[staffDetail.staff.id] ? staffDetail.staff.email : maskEmail(staffDetail.staff.email)} ·{' '}
+                      Device: <b>{staffDetail.staff.lastDevice || '—'}</b> ·{' '}
+                      IP: <code>{revealedStaffIds[staffDetail.staff.id] ? (staffDetail.staff.lastIp || '—') : '••••••'}</code>
+                    </small>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() =>
+                        setRevealedStaffIds((prev) => ({
+                          ...prev,
+                          [staffDetail.staff.id]: !prev[staffDetail.staff.id],
+                        }))
+                      }
+                    >
+                      {revealedStaffIds[staffDetail.staff.id] ? 'Hide Email & IP' : 'Show Email & IP'}
+                    </button>
+                    <button type="button" className="btn sm ghost" onClick={() => setStaffDetail(null)}>
+                      Close
+                    </button>
+                  </div>
+                </div>
+
+                <div className="kpis" style={{ marginBottom: '14px' }}>
+                  <div className="kpi">
+                    <span>Products Listed</span>
+                    <strong>{staffDetail.stats?.productsListed ?? 0}</strong>
+                  </div>
+                  <div className="kpi">
+                    <span>Products Updated</span>
+                    <strong>{staffDetail.stats?.productsUpdated ?? 0}</strong>
+                  </div>
+                  <div className="kpi">
+                    <span>Orders Updated</span>
+                    <strong>{staffDetail.stats?.ordersUpdated ?? 0}</strong>
+                  </div>
+                  <div className="kpi">
+                    <span>KYC Reviewed</span>
+                    <strong>{staffDetail.stats?.kycReviewed ?? 0}</strong>
+                  </div>
+                  <div className="kpi">
+                    <span>Total Changes</span>
+                    <strong>{staffDetail.stats?.totalChanges ?? 0}</strong>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '10px' }}>
+                  <b>Status:</b> {staffDetail.staff.isActive ? (staffDetail.staff.isOnline ? '● Online Now' : 'Active (Offline)') : 'Inactive'} ·{' '}
+                  <b>Last Login:</b> {staffDetail.staff.lastLoginAt ? new Date(staffDetail.staff.lastLoginAt).toLocaleString() : 'Never'} ·{' '}
+                  <b>Last Seen:</b> {staffDetail.staff.lastActiveAt ? new Date(staffDetail.staff.lastActiveAt).toLocaleString() : '—'}
+                </div>
+
+                <h4 style={{ margin: '0 0 8px' }}>Recent Changes &amp; Activity ({staffDetail.recentLogs?.length ?? 0})</h4>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Time</th><th>Action</th><th>Details</th><th>IP Address</th></tr></thead>
+                    <tbody>
+                      {staffDetail.recentLogs?.length ? staffDetail.recentLogs.map((l) => (
+                        <tr key={l.id}>
+                          <td>{new Date(l.createdAt).toLocaleString()}</td>
+                          <td><b>{l.action}</b></td>
+                          <td>{l.details || '—'}</td>
+                          <td><code>{l.ip || '—'}</code></td>
+                        </tr>
+                      )) : (
+                        <tr><td colSpan={4} style={{ textAlign: 'center', color: '#64748b' }}>No actions recorded yet for this account.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <div className="table-wrap" style={{ marginTop: '10px', marginBottom: '18px' }}>
             <table>
               <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Device &amp; IP</th><th>Last Login / Seen</th><th>Actions</th></tr></thead>
               <tbody>
-                {staffList.map((s) => (
+                {staffList.map((s) => {
+                  const isRevealed = Boolean(revealedStaffIds[s.id]);
+                  return (
                   <tr key={s.id}>
                     <td><b>{s.username}</b>{s.id === currentAdmin?.id ? ' (You)' : ''}</td>
-                    <td>{s.email}</td>
+                    <td>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span>{isRevealed ? s.email : maskEmail(s.email)}</span>
+                        <button
+                          type="button"
+                          onClick={() => setRevealedStaffIds((prev) => ({ ...prev, [s.id]: !prev[s.id] }))}
+                          title={isRevealed ? 'Hide account detail' : 'Show account detail'}
+                          aria-label={isRevealed ? 'Hide account detail' : 'Show account detail'}
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#334155',
+                            borderRadius: '6px',
+                            padding: '3px 6px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <EyeToggleIcon open={isRevealed} />
+                        </button>
+                      </div>
+                    </td>
                     <td><span className="badge">{s.role}</span></td>
                     <td style={{ maxWidth: '240px', fontSize: '12px', color: '#475569' }}>
                       {s.role === 'SUPER_ADMIN' || (s.permissions || []).includes('*')
@@ -539,7 +689,7 @@ export default function SettingsPage() {
                         <b>{s.lastDevice || '—'}</b>{' '}
                         {s.isOnline && <span style={{ color: '#059669', fontWeight: 700 }}>● Online</span>}
                       </div>
-                      <small style={{ color: '#64748b' }}>IP: <code>{s.lastIp || '—'}</code></small>
+                      <small style={{ color: '#64748b' }}>IP: <code>{isRevealed ? (s.lastIp || '—') : '••••••'}</code></small>
                     </td>
                     <td style={{ fontSize: '12px' }}>
                       <div><b>Login:</b> {s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}</div>
@@ -555,6 +705,13 @@ export default function SettingsPage() {
                       >
                         Edit / Manage
                       </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => openStaffDetail(s)}
+                      >
+                        View All Details
+                      </button>
                       {s.id !== currentAdmin?.id && (
                         <>
                           <button
@@ -569,7 +726,8 @@ export default function SettingsPage() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
