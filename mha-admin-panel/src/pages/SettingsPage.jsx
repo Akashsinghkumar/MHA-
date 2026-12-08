@@ -434,81 +434,6 @@ export default function SettingsPage() {
             {staffMsg && <p style={{ color: 'var(--teal)', fontWeight: 700, marginTop: '10px' }}>{staffMsg}</p>}
             {staffErr && <p className="err">{staffErr}</p>}
           </form>
-
-          {editingStaff && (
-            <form onSubmit={saveEditStaff} className="card-box" style={{ marginTop: '14px', borderColor: 'var(--teal)' }}>
-              <h4 style={{ margin: '0 0 10px' }}>Edit Staff Admin: {editingStaff.username}</h4>
-              <div className="form-grid">
-                <label>Username
-                  <input required value={editingStaff.username} onChange={(e) => setEditingStaff({ ...editingStaff, username: e.target.value })} />
-                </label>
-                <label>Email
-                  <input type="email" required value={editingStaff.email} onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })} />
-                </label>
-                <label>Role
-                  <select
-                    value={editingStaff.role}
-                    onChange={(e) => {
-                      const nextRole = e.target.value;
-                      setEditingStaff({
-                        ...editingStaff,
-                        role: nextRole,
-                        permissions: ROLE_DEFAULT_PERMS[nextRole] || editingStaff.permissions || [],
-                      });
-                    }}
-                  >
-                    <option value="MANAGER">Manager</option>
-                    <option value="SUPPORT_STAFF">Support Staff</option>
-                    <option value="FINANCE">Finance</option>
-                    <option value="SUPER_ADMIN">Super Admin</option>
-                  </select>
-                </label>
-                <label>Status
-                  <select value={editingStaff.isActive ? 'true' : 'false'} onChange={(e) => setEditingStaff({ ...editingStaff, isActive: e.target.value === 'true' })}>
-                    <option value="true">Active</option>
-                    <option value="false">Disabled</option>
-                  </select>
-                </label>
-                <label>New Password (optional)
-                  <input type="text" minLength={6} autoComplete="new-password" value={editingStaff.password || ''} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} placeholder="Leave blank to keep unchanged" />
-                </label>
-              </div>
-              {editingStaff.role !== 'SUPER_ADMIN' && (
-                <div style={{ marginTop: '12px' }}>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
-                    Manage Access Permissions:
-                  </div>
-                  <div className="perm-options-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
-                    {PERMISSION_OPTIONS.map(([key, label]) => {
-                      const checked = (editingStaff.permissions || []).includes(key);
-                      return (
-                        <label key={key} className="perm-option-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              const cur = editingStaff.permissions || [];
-                              setEditingStaff({
-                                ...editingStaff,
-                                permissions: e.target.checked
-                                  ? [...new Set([...cur, key])]
-                                  : cur.filter((p) => p !== key),
-                              });
-                            }}
-                          />
-                          <span>{label}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                <button className="btn teal" type="submit">Save Changes</button>
-                <button className="btn ghost" type="button" onClick={() => setEditingStaff(null)}>Cancel</button>
-              </div>
-            </form>
-          )}
         </>
       )}
 
@@ -519,9 +444,85 @@ export default function SettingsPage() {
               <h3 style={{ margin: 0 }}>Manage Admin Access Accounts ({staffList.length})</h3>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#059669' }}>● Live (auto-refresh every 10s)</span>
             </div>
+
+            {editingStaff && (
+              <form onSubmit={saveEditStaff} className="card-box" style={{ marginTop: '12px', marginBottom: '14px', borderColor: 'var(--teal)' }}>
+                <h4 style={{ margin: '0 0 10px' }}>Edit &amp; Manage Staff: {editingStaff.username}</h4>
+                <div className="form-grid">
+                  <label>Username
+                    <input required value={editingStaff.username} onChange={(e) => setEditingStaff({ ...editingStaff, username: e.target.value })} />
+                  </label>
+                  <label>Email
+                    <input type="email" required value={editingStaff.email} onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })} />
+                  </label>
+                  <label>Role
+                    <select
+                      value={editingStaff.role}
+                      onChange={(e) => {
+                        const nextRole = e.target.value;
+                        setEditingStaff({
+                          ...editingStaff,
+                          role: nextRole,
+                          permissions: ROLE_DEFAULT_PERMS[nextRole] || editingStaff.permissions || [],
+                        });
+                      }}
+                    >
+                      <option value="MANAGER">Manager</option>
+                      <option value="SUPPORT_STAFF">Support Staff</option>
+                      <option value="FINANCE">Finance</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                    </select>
+                  </label>
+                  <label>Status
+                    <select value={editingStaff.isActive ? 'true' : 'false'} onChange={(e) => setEditingStaff({ ...editingStaff, isActive: e.target.value === 'true' })}>
+                      <option value="true">Active</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </label>
+                  <label>New Password (optional)
+                    <input type="text" minLength={6} autoComplete="new-password" value={editingStaff.password || ''} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} placeholder="Leave blank to keep unchanged" />
+                  </label>
+                </div>
+                {editingStaff.role !== 'SUPER_ADMIN' && (
+                  <div style={{ marginTop: '12px' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
+                      Manage Access Permissions:
+                    </div>
+                    <div className="perm-options-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                      {PERMISSION_OPTIONS.map(([key, label]) => {
+                        const checked = (editingStaff.permissions || []).includes(key);
+                        return (
+                          <label key={key} className="perm-option-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const cur = editingStaff.permissions || [];
+                                setEditingStaff({
+                                  ...editingStaff,
+                                  permissions: e.target.checked
+                                    ? [...new Set([...cur, key])]
+                                    : cur.filter((p) => p !== key),
+                                });
+                              }}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                  <button className="btn teal" type="submit">Save Changes</button>
+                  <button className="btn ghost" type="button" onClick={() => setEditingStaff(null)}>Cancel</button>
+                </div>
+              </form>
+            )}
+
             <div className="table-wrap" style={{ marginTop: '10px', marginBottom: '18px' }}>
             <table>
-              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Live / Status</th><th>Device &amp; IP</th><th>Last Login / Active</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Permissions</th><th>Device &amp; IP</th><th>Last Login / Seen</th><th>Actions</th></tr></thead>
               <tbody>
                 {staffList.map((s) => (
                   <tr key={s.id}>
@@ -533,17 +534,11 @@ export default function SettingsPage() {
                         ? 'All Access (*)'
                         : (s.permissions || []).join(', ') || 'None'}
                     </td>
-                    <td>
-                      {!s.isActive ? (
-                        <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>Inactive</span>
-                      ) : s.isOnline ? (
-                        <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>● Online Now</span>
-                      ) : (
-                        <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>Active (Offline)</span>
-                      )}
-                    </td>
                     <td style={{ fontSize: '12px', minWidth: '140px' }}>
-                      <div><b>{s.lastDevice || '—'}</b></div>
+                      <div>
+                        <b>{s.lastDevice || '—'}</b>{' '}
+                        {s.isOnline && <span style={{ color: '#059669', fontWeight: 700 }}>● Online</span>}
+                      </div>
                       <small style={{ color: '#64748b' }}>IP: <code>{s.lastIp || '—'}</code></small>
                     </td>
                     <td style={{ fontSize: '12px' }}>
