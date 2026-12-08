@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getApps, initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { getAuth, getRedirectResult, GoogleAuthProvider, signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import { apiFetch } from '../api.js';
 
 let gisPromise = null;
@@ -106,6 +106,27 @@ export default function GoogleAuthButton({
     };
   }, [firebaseConfig, clientId, text, onToken, onError]);
 
+  useEffect(() => {
+    if (!firebaseConfig) return;
+    let active = true;
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!active || !result?.user) return;
+        const idToken = await result.user.getIdToken();
+        onToken(idToken, 'firebase');
+      })
+      .catch((err) => {
+        if (active && onError && err?.code && err.code !== 'auth/popup-closed-by-user') {
+          onError(err.message || 'Firebase Google Sign-In failed.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [firebaseConfig, onToken, onError]);
+
   async function handleFirebasePopup() {
     if (!firebaseConfig) {
       if (onError) {
@@ -129,6 +150,22 @@ export default function GoogleAuthButton({
       onToken(idToken, 'firebase');
     } catch (err) {
       if (err?.code === 'auth/popup-closed-by-user') return;
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr) {
+          if (onError) onError(redirectErr?.message || 'Firebase Google Sign-In redirect failed.');
+          return;
+        }
+      }
       if (onError) onError(err?.message || 'Firebase Google Sign-In failed.');
     } finally {
       setBusy(false);
