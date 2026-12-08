@@ -555,17 +555,6 @@ export default function SettingsPage() {
                       >
                         Edit / Manage
                       </button>
-                      <button
-                        type="button"
-                        className="btn sm ghost"
-                        onClick={() => {
-                          setLogRoleFilter(s.role);
-                          setLogAdminFilter(String(s.id));
-                          load(s.role, String(s.id), logPeriod, logDate);
-                        }}
-                      >
-                        Activity
-                      </button>
                       {s.id !== currentAdmin?.id && (
                         <>
                           <button
