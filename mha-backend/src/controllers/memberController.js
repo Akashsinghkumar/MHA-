@@ -13,6 +13,7 @@ import {
   validateBankOrUpi,
   validatePanNumber,
   verifyIfscLive,
+  verifyKycDocumentImage,
 } from '../services/kycValidationService.js';
 
 export async function getMyUnits(req, res, next) {
@@ -282,7 +283,7 @@ export async function submitKyc(req, res, next) {
       throw new AppError('This PAN number is already linked to another member KYC.', 409);
     }
 
-    const { aadhaarLast4: verifiedLast4 } = validateAadhaar12(aadhaarNumber || aadhaarLast4);
+    const { aadhaar12, aadhaarLast4: verifiedLast4 } = validateAadhaar12(aadhaarNumber || aadhaarLast4);
     const { bankOrUpi: cleanBankOrUpi, ifscCode: verifiedIfsc, ifscInfo } = await validateBankOrUpi(
       bankOrUpi,
       ifscCode
@@ -290,6 +291,8 @@ export async function submitKyc(req, res, next) {
 
     const docFile = req.files?.document?.[0] || req.file || null;
     const bankFile = req.files?.bankProof?.[0] || null;
+    await verifyKycDocumentImage({ file: docFile, panNumber: cleanPan, aadhaar12 });
+
     const [docUrl, bankProofUrl] = await Promise.all([
       docFile ? getUploadedFileUrl(docFile) : null,
       bankFile ? getUploadedFileUrl(bankFile) : null,

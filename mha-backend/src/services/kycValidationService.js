@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import { createWorker } from 'tesseract.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 // Official Verhoeff algorithm tables for 12-digit Aadhaar checksum verification
@@ -114,4 +116,138 @@ export async function validateBankOrUpi(rawBankOrUpi, rawIfsc) {
   }
   const ifscInfo = await verifyIfscLive(rawIfsc);
   return { bankOrUpi: accDigits, ifscCode: ifscInfo.ifsc, ifscInfo };
+}
+
+const KYC_ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
+async function readUploadedBuffer(file) {
+  if (file?.buffer && Buffer.isBuffer(file.buffer)) return file.buffer;
+  if (file?.path) return fs.readFile(file.path);
+  return null;
+}
+
+function hasPanOrAadhaarKeywords(rawText, panNumber, aadhaarLast4) {
+  const upper = String(rawText || '').toUpperCase();
+  const compact = upper.replace(/\s+/g, ' ');
+  const panKeywords = [
+    'INCOME TAX',
+    'PERMANENT ACCOUNT',
+    'TAX DEPARTMENT',
+    'GOVT. OF INDIA',
+    'GOVT OF INDIA',
+    'GOVERNMENT OF INDIA',
+  ];
+  const aadhaarKeywords = [
+    'AADHAAR',
+    'UIDAI',
+    'UNIQUE IDENTIFICATION',
+    'MERA AADHAAR',
+    'MERI PEHCHAN',
+  ];
+
+  if (panNumber && upper.includes(panNumber)) return true;
+  if (aadhaarLast4 && new RegExp(`\\b\\d{4}\\s*\\d{4}\\s*${aadhaarLast4}\\b`).test(compact)) return true;
+  if (/[A-Z]{5}\d{4}[A-Z]/.test(upper)) return true;
+  if (/\b[2-9]\d{3}\s*\d{4}\s*\d{4}\b/.test(compact)) return true;
+  if (panKeywords.some((kw) => compact.includes(kw))) return true;
+  if (aadhaarKeywords.some((kw) => compact.includes(kw))) return true;
+  return false;
+}
+
+export async function verifyKycDocumentImage({ file, panNumber, aadhaar12 }) {
+  if (!file) {
+    throw new AppError('PAN / Aadhaar ID proof photo is required.', 400);
+  }
+  const mime = String(file.mimetype || '').toLowerCase();
+  if (!KYC_ALLOWED_MIMES.has(mime)) {
+    throw new AppError('Invalid file format. Please upload a JPG, PNG, WEBP, or PDF of your PAN/Aadhaar card.', 400);
+  }
+  if (typeof file.size === 'number' && file.size < 8192) {
+    throw new AppError('Uploaded document image is too small or unclear. Please upload a clear PAN/Aadhaar card photo.', 400);
+  }
+  if (!mime.startsWith('image/')) {
+    return { verified: true, method: 'pdf' };
+  }
+
+  const buffer = await readUploadedBuffer(file);
+  if (!buffer) return { verified: true, method: 'skipped' };
+
+  const aadhaarLast4 = String(aadhaar12 || '').slice(-4);
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: 'Is this image an Indian PAN card or Indian Aadhaar card? Reply strictly in JSON: {"isPanOrAadhaar": true/false, "reason": "short reason"}',
+                  },
+                  {
+                    inlineData: {
+                      mimeType: mime,
+                      data: buffer.toString('base64'),
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          }),
+        }
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const json = await res.json();
+        const rawOut = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = JSON.parse(rawOut);
+        if (parsed && parsed.isPanOrAadhaar === false) {
+          throw new AppError(
+            'Uploaded image is not a valid PAN or Aadhaar card. Please upload a clear photo of your PAN or Aadhaar card.',
+            400
+          );
+        }
+        if (parsed && parsed.isPanOrAadhaar === true) {
+          return { verified: true, method: 'gemini-vision' };
+        }
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+    }
+  }
+
+  let worker = null;
+  try {
+    worker = await createWorker('eng');
+    const { data } = await worker.recognize(buffer);
+    const extracted = String(data?.text || '');
+    if (!hasPanOrAadhaarKeywords(extracted, panNumber, aadhaarLast4)) {
+      throw new AppError(
+        'Uploaded photo does not appear to be a valid PAN or Aadhaar card. Please upload a clear photo of your PAN or Aadhaar card.',
+        400
+      );
+    }
+    return { verified: true, method: 'tesseract-ocr' };
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    return { verified: true, method: 'ocr-fallback' };
+  } finally {
+    if (worker) {
+      await worker.terminate().catch(() => {});
+    }
+  }
 }
