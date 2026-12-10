@@ -19,7 +19,7 @@ import {
   SPONSOR_GENERATION_RATES,
   UNIT_VALUE_INR,
 } from '../config/constants.js';
-import { runMonthlyFundClosing, runMonthlySalaryClosing } from '../services/mlmService.js';
+import { processOrderMlmRewards, runMonthlyFundClosing, runMonthlySalaryClosing } from '../services/mlmService.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -770,12 +770,33 @@ export async function adminListOrders(req, res, next) {
 export async function adminUpdateOrderStatus(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const { status, statusNote } = req.body;
-    const order = await prisma.order.update({
-      where: { id },
-      data: { status, statusNote },
-    });
-    await logAdminAction(req.admin.id, 'UPDATE_ORDER', `Order #${order.orderNumber} -> ${status}`, req.ip);
+    const { status, statusNote, paymentStatus } = req.body;
+    const existing = await prisma.order.findUnique({ where: { id } });
+    if (!existing) throw new AppError('Order not found', 404);
+
+    const data = {};
+    if (status) data.status = status;
+    if (statusNote !== undefined) data.statusNote = statusNote;
+    if (paymentStatus && ['Pending', 'Paid', 'Failed', 'Refunded', 'Refund Pending'].includes(paymentStatus)) {
+      data.paymentStatus = paymentStatus;
+    }
+
+    const order = await prisma.order.update({ where: { id }, data });
+
+    if (existing.paymentStatus !== 'Paid' && paymentStatus === 'Paid' && order.status !== 'Cancelled') {
+      await processOrderMlmRewards({
+        userId: order.userId,
+        orderId: order.id,
+        orderTotal: Number(order.total),
+      });
+    }
+
+    await logAdminAction(
+      req.admin.id,
+      'UPDATE_ORDER',
+      `Order #${order.orderNumber} -> ${order.status}${paymentStatus ? ` · Payment=${order.paymentStatus}` : ''}`,
+      req.ip
+    );
     res.json({ order });
   } catch (err) {
     next(err);
