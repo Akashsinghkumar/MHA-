@@ -28,7 +28,9 @@ import {
   adminListKycQueue,
   adminReviewKyc,
   adminDeleteKyc,
+  adminListOffers,
   adminUpsertOffer,
+  adminDeleteOffer,
   adminManageGallery,
   adminListSupport,
   adminUpdateTicketStatus,
@@ -113,7 +115,9 @@ router.put('/kyc/:userId', requirePermission('kyc'), adminReviewKyc);
 router.delete('/kyc', requirePermission('kyc'), adminDeleteKyc);
 router.delete('/kyc/:id', requirePermission('kyc'), adminDeleteKyc);
 
+router.get('/offers', requirePermission('offers'), adminListOffers);
 router.post('/offers', requirePermission('offers'), upload.single('banner'), adminUpsertOffer);
+router.delete('/offers/:id', requirePermission('offers'), adminDeleteOffer);
 router.put('/gallery/:id', requirePermission('gallery'), adminManageGallery);
 router.get('/support', requirePermission('support'), adminListSupport);
 router.put('/support/:id', requirePermission('support'), adminUpdateTicketStatus);

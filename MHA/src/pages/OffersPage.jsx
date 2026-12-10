@@ -45,7 +45,7 @@ export default function OffersPage() {
                       </button>
                     )}
                   </div>
-                  <img src={o.bannerImage ? `${import.meta.env.BASE_URL}${o.bannerImage.replace(/^\/+/, '')}` : siteImg('AllEle.webp')} alt={o.title} />
+                  <img src={mediaUrl(o.bannerImage, 'AllEle.webp')} alt={o.title} />
                 </div>
 
                 <div className="offer-showcase-heading">

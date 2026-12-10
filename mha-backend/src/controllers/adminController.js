@@ -996,44 +996,101 @@ export async function adminDeleteKyc(req, res, next) {
 
 // ==================== OFFERS, GALLERY & SUPPORT ====================
 
+export async function adminListOffers(_req, res, next) {
+  try {
+    const offers = await prisma.offer.findMany({
+      include: {
+        products: {
+          include: { product: { select: { id: true, name: true, offerPrice: true, imageUrl: true } } },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    res.json({ offers });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function adminUpsertOffer(req, res, next) {
   try {
-    const { slug, title, tagline, description, promoCode, endDate, isActive, productIds } = req.body;
+    const { id, slug, title, tagline, description, promoCode, endDate, isActive, productIds } = req.body;
+    const cleanTitle = String(title || '').trim();
+    const cleanSlug = String(slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!cleanTitle || !cleanSlug) {
+      throw new AppError('Offer title and slug are required', 400);
+    }
+
     const bannerImage = req.file ? await getUploadedFileUrl(req.file) : req.body.bannerImage;
+    const activeFlag = isActive === undefined ? true : isActive === true || isActive === 'true';
+    const cleanPromo = promoCode ? String(promoCode).trim().toUpperCase() : null;
 
-    const offer = await prisma.offer.upsert({
-      where: { slug },
-      update: {
-        title,
-        tagline,
-        description,
-        promoCode,
-        endDate: endDate ? new Date(endDate) : null,
-        isActive: isActive !== undefined ? Boolean(isActive) : true,
-        ...(bannerImage ? { bannerImage } : {}),
-      },
-      create: {
-        slug,
-        title,
-        tagline,
-        description,
-        promoCode,
-        endDate: endDate ? new Date(endDate) : null,
-        isActive: isActive !== undefined ? Boolean(isActive) : true,
-        bannerImage,
-      },
-    });
-
+    let parsedProductIds = null;
     if (Array.isArray(productIds)) {
+      parsedProductIds = productIds.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    } else if (typeof productIds === 'string' && productIds.trim()) {
+      try {
+        const arr = JSON.parse(productIds);
+        if (Array.isArray(arr)) parsedProductIds = arr.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      } catch {
+        parsedProductIds = productIds
+          .split(',')
+          .map((s) => Number(s.trim()))
+          .filter((n) => Number.isInteger(n) && n > 0);
+      }
+    }
+
+    const payload = {
+      slug: cleanSlug,
+      title: cleanTitle,
+      tagline: tagline ? String(tagline).trim() : null,
+      description: description ? String(description).trim() : null,
+      promoCode: cleanPromo,
+      endDate: endDate ? new Date(endDate) : null,
+      isActive: activeFlag,
+      ...(bannerImage ? { bannerImage } : {}),
+    };
+
+    const offer = id
+      ? await prisma.offer.update({ where: { id: Number(id) }, data: payload })
+      : await prisma.offer.upsert({
+          where: { slug: cleanSlug },
+          update: payload,
+          create: { ...payload, bannerImage: bannerImage || null },
+        });
+
+    if (Array.isArray(parsedProductIds)) {
       await prisma.offerProduct.deleteMany({ where: { offerId: offer.id } });
-      if (productIds.length > 0) {
+      if (parsedProductIds.length > 0) {
         await prisma.offerProduct.createMany({
-          data: productIds.map((pid) => ({ offerId: offer.id, productId: Number(pid) })),
+          data: parsedProductIds.map((pid) => ({ offerId: offer.id, productId: pid })),
         });
       }
     }
 
+    await logAdminAction(req.admin.id, 'UPSERT_OFFER', `Saved offer #${offer.id}: ${offer.title} (${offer.slug})`, req.ip);
     res.json({ offer });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminDeleteOffer(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw new AppError('Invalid offer id', 400);
+    const existing = await prisma.offer.findUnique({ where: { id }, select: { id: true, title: true } });
+    if (!existing) throw new AppError('Offer not found', 404);
+    await prisma.$transaction([
+      prisma.offerProduct.deleteMany({ where: { offerId: id } }),
+      prisma.offer.delete({ where: { id } }),
+    ]);
+    await logAdminAction(req.admin.id, 'DELETE_OFFER', `Deleted offer #${id}: ${existing.title}`, req.ip);
+    res.json({ message: `Deleted offer "${existing.title}"` });
   } catch (err) {
     next(err);
   }
