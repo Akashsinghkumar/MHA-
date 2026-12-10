@@ -388,13 +388,13 @@ body[data-page="furniture"] #roomPlanner .planner-product-info span{color:#7f155
 .footer-addr-text{font-size:13.8px;line-height:1.5;color:#ebd8e4}
 .footer-showroom-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:15px;display:grid;gap:12px;font-size:13.5px;line-height:1.55}
 .gold-time{color:#ffd24d;font-weight:700}
-.footer-bottom-wrap{background:#310420;border-top:1px solid rgba(255,255,255,.12);padding:15px 18px calc(15px + env(safe-area-inset-bottom,0px))}
-.exact-footer .footer-bottom{max-width:1240px;margin:0 auto!important;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:13.5px;color:#ebd8e4}
+.site-footer.exact-footer .footer-bottom-wrap{max-width:none;width:100%;background:#310420;border-top:1px solid rgba(255,255,255,.12);padding:15px 18px calc(15px + env(safe-area-inset-bottom,0px))}
+.exact-footer .footer-bottom{max-width:1240px;width:100%;margin:0 auto!important;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:13.5px;color:#ebd8e4}
 .exact-footer .footer-legal-links{display:flex;flex-wrap:wrap;gap:14px}
 .exact-footer .footer-legal-links a{color:#ebd8e4;text-decoration:none;padding-right:14px;border-right:1px solid rgba(255,255,255,.2)}
 .exact-footer .footer-legal-links a:last-child{border-right:0;padding-right:0}
 .exact-footer .footer-legal-links a:hover{color:#ffd24d}
-@media(max-width:1000px){.exact-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-col-sep{border-left:0;padding-left:0}}
+@media(max-width:1000px){.exact-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.exact-footer .footer-brand-col{grid-column:1/-1}.footer-tagline{max-width:100%}.footer-col-sep{border-left:0;padding-left:0}}
 @media(max-width:560px){.exact-footer-grid{grid-template-columns:1fr}}
 
 /* Redesigned "Why Choose MHA?" section */
