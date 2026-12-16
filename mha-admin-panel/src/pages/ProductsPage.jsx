@@ -4,17 +4,62 @@ import { apiFetch } from '../api.js';
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const HOME_TAGS = ['Best Sellers', 'New Arrivals', 'Top Rated', 'Popular Items'];
 
+const isLocalhost =
+  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const API_ORIGIN =
+  (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/+$/, '') ||
+  (isLocalhost ? 'http://127.0.0.1:5000' : 'https://mha-production-c977c1c9.up.railway.app');
+
+function resolveImg(url) {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
+  if (url.startsWith('/uploads/')) return `${API_ORIGIN}${url}`;
+  return url;
+}
+
+function toSlug(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+const EMPTY_FORM = {
+  name: '',
+  categoryId: '',
+  subcategory: '',
+  brand: 'MHA',
+  actualPrice: '',
+  offerPrice: '',
+  rating: '4.5',
+  stock: '50',
+  description: '',
+  showInStore: true,
+};
+
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [selectedTags, setSelectedTags] = useState([]);
+  const [imageFile, setImageFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [catBusy, setCatBusy] = useState(false);
+
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
   async function load() {
     try {
-      const [pRes, cRes] = await Promise.all([apiFetch('/products?limit=100'), apiFetch('/categories')]);
+      const [pRes, cRes] = await Promise.all([apiFetch('/products?limit=200'), apiFetch('/categories')]);
       setProducts(pRes.products || []);
       setCategories(cRes.categories || []);
     } catch (e) {
@@ -22,38 +67,137 @@ export default function ProductsPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  function openNewProduct() {
+    setErr('');
+    setMsg('');
+    setEditing(null);
+    setForm({ ...EMPTY_FORM, categoryId: String(categories[0]?.id || '') });
+    setSelectedTags([]);
+    setImageFile(null);
+    setPreviewUrl('');
+    setShowNewCat(false);
+    setEditorOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   function startEdit(p) {
+    setErr('');
+    setMsg('');
     setEditing(p);
+    setForm({
+      name: p.name || '',
+      categoryId: String(p.categoryId || p.category?.id || categories[0]?.id || ''),
+      subcategory: p.subcategory || '',
+      brand: p.brand || 'MHA',
+      actualPrice: String(p.actualPrice ?? ''),
+      offerPrice: String(p.offerPrice ?? ''),
+      rating: String(p.rating ?? 4.5),
+      stock: String(p.stock ?? 50),
+      description: p.description || '',
+      showInStore: p.isActive !== false,
+    });
     setSelectedTags(Array.isArray(p.tags) ? p.tags : []);
+    setImageFile(null);
+    setPreviewUrl(resolveImg(p.imageUrl));
+    setShowNewCat(false);
+    setEditorOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function closeEditor() {
+    setEditorOpen(false);
+    setEditing(null);
+    setImageFile(null);
+    setPreviewUrl('');
+    setShowNewCat(false);
   }
 
   function toggleTag(tag) {
     setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   }
 
+  function handleImageSelect(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  }
+
+  async function handleCreateCategory(e) {
+    e.preventDefault();
+    const clean = newCatName.trim();
+    if (!clean) return;
+    setCatBusy(true);
+    setErr('');
+    try {
+      const res = await apiFetch('/admin/categories', {
+        method: 'POST',
+        body: JSON.stringify({ name: clean, slug: toSlug(clean), sortOrder: categories.length + 1 }),
+      });
+      if (res?.category) {
+        setCategories((prev) => [...prev, res.category]);
+        setForm((prev) => ({ ...prev, categoryId: String(res.category.id) }));
+      }
+      setNewCatName('');
+      setShowNewCat(false);
+      setMsg(`Category "${clean}" created.`);
+    } catch (error) {
+      setErr(error.message || 'Could not create category');
+    } finally {
+      setCatBusy(false);
+    }
+  }
+
   async function handleSave(e) {
     e.preventDefault();
     setErr('');
     setMsg('');
+    if (!form.name.trim() || !form.subcategory.trim()) {
+      setErr('Product Name and Subcategory are required.');
+      return;
+    }
+    setSaving(true);
     try {
-      const fd = new FormData(e.target);
-      fd.append('tags', JSON.stringify(selectedTags));
+      const fd = new FormData();
+      fd.set('name', form.name.trim());
+      fd.set('categoryId', String(form.categoryId || categories[0]?.id || ''));
+      fd.set('subcategory', form.subcategory.trim());
+      fd.set('brand', form.brand.trim() || 'MHA');
+      fd.set('actualPrice', String(form.actualPrice));
+      fd.set('offerPrice', String(form.offerPrice));
+      fd.set('rating', String(form.rating || 4.5));
+      fd.set('stock', String(form.stock || 50));
+      fd.set('description', form.description.trim());
+      fd.set('tags', JSON.stringify(selectedTags));
+      if (imageFile) {
+        fd.set('image', imageFile);
+      }
+
       if (editing) {
         await apiFetch(`/admin/products/${editing.id}`, { method: 'PUT', body: fd });
-        setMsg(`Updated "${fd.get('name')}" (details + image) in database!`);
-        setEditing(null);
+        setMsg(`Updated "${form.name.trim()}" in database!`);
       } else {
         await apiFetch('/admin/products', { method: 'POST', body: fd });
-        setMsg('New product added to database!');
+        setMsg(`Added new product "${form.name.trim()}" to database!`);
       }
-      setSelectedTags([]);
-      e.target.reset();
+      closeEditor();
       load();
     } catch (error) {
       setErr(error.message || 'Could not save product');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -64,62 +208,313 @@ export default function ProductsPage() {
     load();
   }
 
+  const actualNum = Number(form.actualPrice) || 0;
+  const offerNum = Number(form.offerPrice) || 0;
+  const discountPct = actualNum > 0 && offerNum > 0 && actualNum > offerNum
+    ? Math.round(((actualNum - offerNum) / actualNum) * 100)
+    : 0;
+
+  const filteredProducts = products.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(p.name || '').toLowerCase().includes(q) ||
+      String(p.category?.name || '').toLowerCase().includes(q) ||
+      String(p.subcategory || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <>
-      <h2>Product Management</h2>
-      <p className="subtitle">{products.length} products in database. Edit details, prices, images &amp; Home page sections.</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <div>
+          <h2 style={{ marginBottom: '4px' }}>Product Management</h2>
+          <p className="subtitle" style={{ marginBottom: 0 }}>
+            {products.length} products in database. Add, edit, and organize store products.
+          </p>
+        </div>
+        {!editorOpen && (
+          <button type="button" className="btn" onClick={openNewProduct}>
+            + New Product
+          </button>
+        )}
+      </div>
+
       {msg && <div className="cms-toast-bar">{msg}</div>}
       {err && <div className="err" style={{ marginBottom: '14px' }}>{err}</div>}
 
-      <form onSubmit={handleSave} className="card-box" key={editing?.id || 'new-prod'}>
-        <h3>{editing ? `Edit Product #${editing.id}: ${editing.name}` : 'Add New Product'}</h3>
-        <div className="form-grid">
-          <label>Name<input name="name" defaultValue={editing?.name || ''} required /></label>
-          <label>Category
-            <select name="categoryId" defaultValue={editing?.categoryId || categories[0]?.id || ''}>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <label>Subcategory<input name="subcategory" defaultValue={editing?.subcategory || ''} required placeholder="Living Room / Audio / City Rider" /></label>
-          <label>Brand<input name="brand" defaultValue={editing?.brand || 'MHA'} /></label>
-          <label>Actual Price (₹)<input name="actualPrice" type="number" defaultValue={editing?.actualPrice || ''} required /></label>
-          <label>Offer Price (₹)<input name="offerPrice" type="number" defaultValue={editing?.offerPrice || ''} required /></label>
-          <label>Rating (0–5)<input name="rating" type="number" step="0.1" min="0" max="5" defaultValue={editing?.rating ?? 4.5} /></label>
-          <label>Stock<input name="stock" type="number" defaultValue={editing?.stock ?? 50} /></label>
-          <label>
-            {editing ? 'Replace Image (optional)' : 'Image'}{' '}
-            <small style={{ color: 'var(--gold)' }}>(Exact fit: 800 × 800 px · 1:1 Square)</small>
-            <input name="image" type="file" accept="image/*" />
-          </label>
-        </div>
-        <label>Description<textarea name="description" rows="2" defaultValue={editing?.description || ''} /></label>
-        <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '10px' }}>
-          {HOME_TAGS.map((tag) => (
-            <label key={tag} style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0 }}>
-              <input
-                type="checkbox"
-                style={{ width: 'auto' }}
-                checked={selectedTags.includes(tag)}
-                onChange={() => toggleTag(tag)}
-              />
-              {tag}
-            </label>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
-          <button className="btn" type="submit">{editing ? 'Save Product Changes' : 'Add Product'}</button>
-          {editing && <button className="btn ghost" type="button" onClick={() => { setEditing(null); setSelectedTags([]); }}>Cancel Edit</button>}
-        </div>
-      </form>
+      {editorOpen && (
+        <form onSubmit={handleSave} className="wix-prod-shell" style={{ marginBottom: '22px' }}>
+          <div className="wix-prod-hero">
+            {previewUrl && (
+              <div className="wix-prod-hero-bg" style={{ backgroundImage: `url("${previewUrl}")` }} />
+            )}
+            <div className="wix-prod-hero-left">
+              <div className="wix-prod-crumb">
+                <button type="button" onClick={closeEditor}>Products</button>
+                <span>›</span>
+                <span>{form.name.trim() || (editing ? `Product #${editing.id}` : 'Untitled Product')}</span>
+              </div>
+              <h2 className="wix-prod-hero-title">
+                {form.name.trim() || (editing ? `Edit Product #${editing.id}` : 'Add New Product')}
+              </h2>
+            </div>
+            <div className="wix-prod-hero-actions">
+              <button type="button" className="wix-pill-cancel" onClick={closeEditor}>
+                Cancel
+              </button>
+              <button type="submit" className="wix-pill-save" disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+
+          <div className="wix-prod-grid">
+            <div className="wix-prod-main">
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Images and media</h3>
+                  <small style={{ color: 'var(--mut)' }}>800 × 800 px · 1:1 Square</small>
+                </div>
+                <div className="wix-media-row">
+                  <div className="wix-media-main">
+                    {previewUrl ? (
+                      <img src={previewUrl} alt={form.name || 'Product preview'} />
+                    ) : (
+                      <span style={{ color: 'var(--mut)', fontSize: '12.5px', textAlign: 'center', padding: '12px' }}>
+                        No image selected
+                      </span>
+                    )}
+                  </div>
+                  {previewUrl && (
+                    <div className="wix-media-thumb">
+                      <img src={previewUrl} alt="Thumbnail" />
+                    </div>
+                  )}
+                  <label className="wix-media-add">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={handleImageSelect}
+                    />
+                    <span style={{ fontSize: '28px', lineHeight: 1, fontWeight: 400 }}>+</span>
+                    <span>{previewUrl ? 'Replace Image' : 'Add Image'}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Product info</h3>
+                </div>
+                <div className="form-grid">
+                  <label style={{ gridColumn: '1 / -1' }}>
+                    Product Name
+                    <input
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="e.g. Royal Comfort 3-Seater Sofa"
+                    />
+                  </label>
+                  <label>
+                    Subcategory
+                    <input
+                      required
+                      value={form.subcategory}
+                      onChange={(e) => setForm({ ...form, subcategory: e.target.value })}
+                      placeholder="Living Room / Audio / City Rider"
+                    />
+                  </label>
+                  <label>
+                    Brand
+                    <input
+                      value={form.brand}
+                      onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                      placeholder="MHA"
+                    />
+                  </label>
+                </div>
+                <label>
+                  Description
+                  <textarea
+                    rows="3"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Write clear product details, dimensions, warranty & highlights…"
+                  />
+                </label>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Pricing &amp; Inventory</h3>
+                  {discountPct > 0 && (
+                    <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
+                      {discountPct}% OFF
+                    </span>
+                  )}
+                </div>
+                <div className="form-grid">
+                  <label>
+                    Actual Price (MRP ₹)
+                    <input
+                      type="number"
+                      required
+                      value={form.actualPrice}
+                      onChange={(e) => setForm({ ...form, actualPrice: e.target.value })}
+                      placeholder="14999"
+                    />
+                  </label>
+                  <label>
+                    Offer Price (Selling ₹)
+                    <input
+                      type="number"
+                      required
+                      value={form.offerPrice}
+                      onChange={(e) => setForm({ ...form, offerPrice: e.target.value })}
+                      placeholder="9999"
+                    />
+                  </label>
+                  <label>
+                    Stock Quantity
+                    <input
+                      type="number"
+                      value={form.stock}
+                      onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Rating (0–5)
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="5"
+                      value={form.rating}
+                      onChange={(e) => setForm({ ...form, rating: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="wix-prod-side">
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Visibility &amp; Home Sections</h3>
+                </div>
+                <div className="wix-check-list">
+                  <label className="wix-check-item">
+                    <input
+                      type="checkbox"
+                      checked={form.showInStore}
+                      onChange={(e) => setForm({ ...form, showInStore: e.target.checked })}
+                    />
+                    <span>Show in online store</span>
+                  </label>
+                  <hr style={{ border: 0, borderTop: '1px solid var(--ln)', margin: '4px 0' }} />
+                  {HOME_TAGS.map((tag) => (
+                    <label key={tag} className="wix-check-item">
+                      <input
+                        type="checkbox"
+                        checked={selectedTags.includes(tag)}
+                        onChange={() => toggleTag(tag)}
+                      />
+                      <span>{tag}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Categories</h3>
+                </div>
+                <div className="wix-check-list">
+                  {categories.map((c) => (
+                    <label key={c.id} className="wix-check-item">
+                      <input
+                        type="radio"
+                        name="wixCategoryRadio"
+                        checked={String(form.categoryId) === String(c.id)}
+                        onChange={() => setForm({ ...form, categoryId: String(c.id) })}
+                      />
+                      <span>{c.name}</span>
+                    </label>
+                  ))}
+                </div>
+
+                {!showNewCat ? (
+                  <button
+                    type="button"
+                    className="wix-cat-create-btn"
+                    onClick={() => setShowNewCat(true)}
+                  >
+                    + Create Category
+                  </button>
+                ) : (
+                  <div style={{ marginTop: '12px', display: 'flex', gap: '6px' }}>
+                    <input
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      placeholder="Category name"
+                      style={{ padding: '7px 10px', fontSize: '13px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm teal"
+                      disabled={catBusy}
+                      onClick={handleCreateCategory}
+                    >
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => { setShowNewCat(false); setNewCatName(''); }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </form>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
+        <h3 style={{ margin: 0 }}>All Products ({filteredProducts.length})</h3>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search product, category…"
+          style={{ width: '240px', padding: '7px 12px', fontSize: '13px' }}
+        />
+      </div>
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Offer / Actual</th><th>Home Tags</th><th>Stock</th><th>Actions</th></tr></thead>
+          <thead><tr><th>ID</th><th>Product</th><th>Category</th><th>Offer / Actual</th><th>Home Tags</th><th>Stock</th><th>Actions</th></tr></thead>
           <tbody>
-            {products.map((p) => (
+            {filteredProducts.map((p) => (
               <tr key={p.id}>
                 <td>#{p.id}</td>
-                <td><b>{p.name}</b></td>
+                <td>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    {p.imageUrl && (
+                      <img
+                        src={resolveImg(p.imageUrl)}
+                        alt={p.name}
+                        style={{ width: '38px', height: '38px', borderRadius: '8px', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    )}
+                    <b>{p.name}</b>
+                  </div>
+                </td>
                 <td>{p.category?.name} · {p.subcategory}</td>
                 <td>{inr(p.offerPrice)} <small style={{ color: 'var(--mut)', textDecoration: 'line-through' }}>{inr(p.actualPrice)}</small></td>
                 <td>{(p.tags || []).join(', ') || '—'}</td>

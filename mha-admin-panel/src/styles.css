@@ -1038,3 +1038,235 @@ td {
     padding: 22px 18px;
   }
 }
+
+/* Wix-style Product Studio Editor */
+.wix-prod-shell {
+  margin-top: 8px;
+}
+.wix-prod-hero {
+  position: relative;
+  border-radius: 14px;
+  padding: 20px 22px 54px;
+  margin-bottom: -36px;
+  background: linear-gradient(125deg, #4b0a32 0%, #6d0b45 55%, #0d9488 100%);
+  color: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.wix-prod-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.2;
+  filter: blur(18px);
+  transform: scale(1.1);
+  pointer-events: none;
+}
+.wix-prod-hero-left {
+  position: relative;
+  z-index: 1;
+}
+.wix-prod-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 6px;
+}
+.wix-prod-crumb button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #ffd24d;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wix-prod-hero-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.wix-prod-hero-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wix-pill-cancel {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 9px 20px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wix-pill-cancel:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+.wix-pill-save {
+  border: 0;
+  background: #ffffff;
+  color: var(--brand);
+  border-radius: 999px;
+  padding: 9px 24px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+}
+.wix-pill-save:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.wix-prod-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 18px;
+  padding: 0 12px;
+  align-items: start;
+}
+.wix-prod-main,
+.wix-prod-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.wix-card {
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.wix-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.wix-card-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.wix-media-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.wix-media-main {
+  width: 170px;
+  height: 170px;
+  border-radius: 12px;
+  border: 1px solid var(--ln);
+  background: var(--bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.wix-media-main img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wix-media-thumb {
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  border: 1px solid var(--ln);
+  background: var(--bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wix-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wix-media-add {
+  width: 112px;
+  height: 112px;
+  border-radius: 12px;
+  border: 2px dashed rgba(176, 18, 111, 0.35);
+  background: rgba(176, 18, 111, 0.05);
+  color: var(--brand);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px;
+}
+.wix-media-add:hover {
+  border-color: var(--brand);
+  background: rgba(176, 18, 111, 0.1);
+}
+.wix-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wix-check-item {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  margin: 0 !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wix-check-item input {
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--brand);
+  flex-shrink: 0;
+}
+.wix-cat-create-btn {
+  margin-top: 12px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 900px) {
+  .wix-prod-grid {
+    grid-template-columns: 1fr;
+    padding: 0 4px;
+  }
+  .wix-prod-hero {
+    padding-bottom: 46px;
+  }
+}
