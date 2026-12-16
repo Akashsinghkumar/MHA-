@@ -1,43 +1,149 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api.js';
 
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const ORDER_STATUSES = [
+  'Processing',
+  'Shipped',
+  'Out for delivery',
+  'Delivered',
+  'Cancelled',
+  'Return Requested',
+  'Refunded',
+];
+
+const EyeIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const TruckIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 17h4V5H2v12h3" />
+    <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" />
+    <circle cx="7.5" cy="17.5" r="2.5" />
+    <circle cx="17.5" cy="17.5" r="2.5" />
+  </svg>
+);
+
+const DotsIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="5" cy="12" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="19" cy="12" r="1.8" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
+const RefundIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+  </svg>
+);
+
+const CancelIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="15" y1="9" x2="9" y2="15" />
+    <line x1="9" y1="9" x2="15" y2="15" />
+  </svg>
+);
+
+function statusColors(status) {
+  if (status === 'Delivered' || status === 'Paid') return { bg: '#dcfce7', color: '#166534' };
+  if (status === 'Cancelled' || status === 'Failed') return { bg: '#fee2e2', color: '#b91c1c' };
+  if (status === 'Shipped' || status === 'Out for delivery') return { bg: '#dbeafe', color: '#1d4ed8' };
+  if (status === 'Refunded' || status === 'Return Requested') return { bg: '#fef3c7', color: '#92400e' };
+  return { bg: '#f1f5f9', color: '#334155' };
+}
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [draftStatus, setDraftStatus] = useState('');
+  const [draftNote, setDraftNote] = useState('');
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [heroMenuOpen, setHeroMenuOpen] = useState(false);
   const [shipBusyId, setShipBusyId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const menuWrapRef = useRef(null);
+  const heroMenuRef = useRef(null);
 
   async function load() {
     setErr('');
     try {
       const { orders: data } = await apiFetch('/admin/orders');
-      setOrders(data || []);
+      const list = data || [];
+      setOrders(list);
+      setSelectedOrder((prev) => (prev ? list.find((o) => o.id === prev.id) || null : null));
     } catch (e) {
       setErr(e.message || 'Failed to load orders.');
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
-  async function updateStatus(id, status) {
+  useEffect(() => {
+    function handleOutside(e) {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+      if (heroMenuRef.current && !heroMenuRef.current.contains(e.target)) {
+        setHeroMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  function openOrderDetail(order) {
+    setOpenMenuId(null);
+    setHeroMenuOpen(false);
+    setSelectedOrder(order);
+    setDraftStatus(order.status || 'Processing');
+    setDraftNote(order.statusNote || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function closeOrderDetail() {
+    setSelectedOrder(null);
+    setHeroMenuOpen(false);
+  }
+
+  async function updateStatus(id, status, statusNote) {
     setMsg('');
     setErr('');
+    setSaving(true);
     try {
       await apiFetch(`/admin/orders/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...(statusNote !== undefined ? { statusNote } : {}) }),
       });
       setMsg(`Order status updated to ${status}.`);
       load();
     } catch (e) {
       setErr(e.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   async function markPaid(order) {
+    setOpenMenuId(null);
+    setHeroMenuOpen(false);
     if (!confirm(`Mark Order #${order.orderNumber} (${inr(order.total)}) as Paid?`)) return;
     setMsg('');
     setErr('');
@@ -54,6 +160,8 @@ export default function OrdersPage() {
   }
 
   async function shipViaShiprocket(order) {
+    setOpenMenuId(null);
+    setHeroMenuOpen(false);
     if (!confirm(`Book courier via Shiprocket for Order #${order.orderNumber}?`)) return;
     setShipBusyId(order.id);
     setMsg('');
@@ -73,6 +181,8 @@ export default function OrdersPage() {
   }
 
   async function processRefund(order) {
+    setOpenMenuId(null);
+    setHeroMenuOpen(false);
     if (!confirm(`Process full refund of ${inr(order.total)} for Order #${order.orderNumber}?`)) return;
     setMsg('');
     setErr('');
@@ -85,141 +195,467 @@ export default function OrdersPage() {
     }
   }
 
+  const filteredOrders = orders.filter((o) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(o.orderNumber || '').toLowerCase().includes(q) ||
+      String(o.user?.name || '').toLowerCase().includes(q) ||
+      String(o.user?.phone || '').toLowerCase().includes(q) ||
+      String(o.status || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <>
-      <h2>Order Management</h2>
-      <p className="subtitle">Manage customer orders, payments, returns, and Razorpay refunds.</p>
-      {err && <div className="err">{err}</div>}
-      {msg && <p style={{ color: 'var(--teal)', fontWeight: 700 }}>{msg}</p>}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <div>
+          <h2 style={{ marginBottom: '4px' }}>Order Management</h2>
+          <p className="subtitle" style={{ marginBottom: 0 }}>
+            {orders.length} orders in store. Tap any order to inspect items, shipping, Shiprocket &amp; refunds.
+          </p>
+        </div>
+        {!selectedOrder && (
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search order #, customer, phone…"
+            style={{ width: '250px', padding: '8px 12px', fontSize: '13px' }}
+          />
+        )}
+      </div>
 
-      {selectedOrder && (
-        <div className="card-box" style={{ borderColor: 'var(--teal)', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
-            <div>
-              <h3 style={{ margin: 0, color: 'var(--teal)' }}>Order #{selectedOrder.orderNumber}</h3>
-              <small style={{ color: 'var(--mut)' }}>
-                {selectedOrder.user?.name || 'Customer'} ({selectedOrder.user?.phone || '—'}) ·{' '}
-                {selectedOrder.createdAt ? new Date(selectedOrder.createdAt).toLocaleString() : ''}
-              </small>
+      {err && <div className="err" style={{ marginBottom: '12px' }}>{err}</div>}
+      {msg && <div className="cms-toast-bar">{msg}</div>}
+
+      {selectedOrder ? (
+        <form
+          className="mha-prod-shell"
+          style={{ marginBottom: '22px' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateStatus(selectedOrder.id, draftStatus, draftNote);
+          }}
+        >
+          <div className="mha-prod-hero">
+            <div className="mha-prod-hero-bg-wrap">
+              <div
+                className="mha-prod-hero-scrim"
+                style={{ background: 'linear-gradient(125deg, #4b0a32 0%, #6d0b45 60%, #0d9488 100%)' }}
+              />
             </div>
-            <button type="button" className="btn sm ghost" onClick={() => setSelectedOrder(null)}>Close</button>
-          </div>
-          <div style={{ fontSize: '13px', marginBottom: '10px', lineHeight: 1.55 }}>
-            <div><b>Payment:</b> {selectedOrder.paymentMethod} ({selectedOrder.paymentStatus}) · <b>Status:</b> {selectedOrder.status}</div>
-            <div><b>Total:</b> {inr(selectedOrder.total)}</div>
-            {selectedOrder.shippingAddress && <div><b>Shipping Address:</b> {selectedOrder.shippingAddress}</div>}
-            {selectedOrder.shiprocket && (
-              <div>
-                <b>Shiprocket:</b> {selectedOrder.shiprocket.courierName}
-                {selectedOrder.shiprocket.awbCode ? ` · AWB: ${selectedOrder.shiprocket.awbCode}` : ''}
-                {selectedOrder.shiprocket.trackingUrl && (
-                  <>
-                    {' '}
-                    ·{' '}
-                    <a href={selectedOrder.shiprocket.trackingUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--teal)', fontWeight: 700 }}>
-                      Track Shipment ↗
-                    </a>
-                  </>
+            <div className="mha-prod-hero-left">
+              <div className="mha-prod-crumb">
+                <button type="button" onClick={closeOrderDetail}>Orders</button>
+                <span>›</span>
+                <span>#{selectedOrder.orderNumber}</span>
+              </div>
+              <h2 className="mha-prod-hero-title">Order #{selectedOrder.orderNumber}</h2>
+            </div>
+            <div className="mha-prod-hero-actions" ref={heroMenuRef}>
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="mha-hero-dots-btn"
+                  title="Order actions"
+                  aria-label="Order actions"
+                  onClick={() => setHeroMenuOpen((prev) => !prev)}
+                >
+                  <DotsIcon />
+                </button>
+                {heroMenuOpen && (
+                  <div className="mha-menu-pop" role="menu">
+                    {selectedOrder.paymentStatus === 'Pending' &&
+                      selectedOrder.status !== 'Cancelled' &&
+                      selectedOrder.status !== 'Refunded' && (
+                        <button type="button" className="mha-menu-item" role="menuitem" onClick={() => markPaid(selectedOrder)}>
+                          <CheckIcon />
+                          <span>Mark as Paid</span>
+                        </button>
+                      )}
+                    {selectedOrder.status !== 'Cancelled' &&
+                      selectedOrder.status !== 'Refunded' &&
+                      !selectedOrder.shiprocket?.awbCode && (
+                        <button
+                          type="button"
+                          className="mha-menu-item"
+                          role="menuitem"
+                          onClick={() => shipViaShiprocket(selectedOrder)}
+                        >
+                          <TruckIcon />
+                          <span>Ship via Shiprocket</span>
+                        </button>
+                      )}
+                    {(selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Return Requested') &&
+                      (selectedOrder.paymentStatus === 'Paid' || selectedOrder.paymentStatus === 'Refund Pending') && (
+                        <button type="button" className="mha-menu-item" role="menuitem" onClick={() => processRefund(selectedOrder)}>
+                          <RefundIcon />
+                          <span>Process Refund</span>
+                        </button>
+                      )}
+                    {selectedOrder.status !== 'Cancelled' &&
+                      selectedOrder.status !== 'Delivered' &&
+                      selectedOrder.status !== 'Refunded' && (
+                        <button
+                          type="button"
+                          className="mha-menu-item danger"
+                          role="menuitem"
+                          onClick={() => {
+                            setHeroMenuOpen(false);
+                            if (confirm(`Cancel Order #${selectedOrder.orderNumber}?`)) {
+                              updateStatus(selectedOrder.id, 'Cancelled');
+                            }
+                          }}
+                        >
+                          <CancelIcon />
+                          <span>Cancel Order</span>
+                        </button>
+                      )}
+                  </div>
                 )}
               </div>
-            )}
+              <button type="button" className="mha-pill-cancel" onClick={closeOrderDetail}>
+                Back
+              </button>
+              <button type="submit" className="mha-pill-save" disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead>
-              <tbody>
-                {selectedOrder.items?.length ? selectedOrder.items.map((it) => (
-                  <tr key={it.id}>
-                    <td><b>{it.product?.name || `Product #${it.productId}`}</b></td>
-                    <td>{it.quantity}</td>
-                    <td>{inr(it.price)}</td>
-                  </tr>
-                )) : (
-                  <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--mut)' }}>No item details found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>Order #</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            {orders.length ? orders.map((o) => {
-              const canRefund =
-                (o.status === 'Cancelled' || o.status === 'Return Requested') &&
-                (o.paymentStatus === 'Paid' || o.paymentStatus === 'Refund Pending');
-              const canMarkPaid = o.paymentStatus === 'Pending' && o.status !== 'Cancelled' && o.status !== 'Refunded';
-              const canShiprocket = o.status !== 'Cancelled' && o.status !== 'Refunded' && !o.shiprocket?.awbCode;
-              const canCancel = o.status !== 'Cancelled' && o.status !== 'Delivered' && o.status !== 'Refunded';
-              return (
-                <tr key={o.id}>
-                  <td><b>{o.orderNumber}</b></td>
-                  <td>{o.user?.name} ({o.user?.phone})</td>
-                  <td>{inr(o.total)}</td>
-                  <td>{o.paymentMethod} · <span className="badge">{o.paymentStatus}</span></td>
-                  <td>
-                    <select value={o.status} onChange={(e) => updateStatus(o.id, e.target.value)}>
-                      {['Processing', 'Shipped', 'Out for delivery', 'Delivered', 'Cancelled', 'Return Requested', 'Refunded'].map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    <button type="button" className="btn sm ghost" onClick={() => setSelectedOrder(o)}>
-                      View
-                    </button>
-                    {canMarkPaid && (
-                      <button type="button" className="btn sm teal" onClick={() => markPaid(o)}>
-                        Mark Paid
-                      </button>
+          <div className="mha-prod-grid">
+            <div className="mha-prod-main">
+              <div className="mha-card">
+                <div className="mha-card-head">
+                  <h3>Order Items ({selectedOrder.items?.length ?? 0})</h3>
+                  <small style={{ color: 'var(--mut)' }}>
+                    {selectedOrder.createdAt ? new Date(selectedOrder.createdAt).toLocaleString() : ''}
+                  </small>
+                </div>
+                <div className="table-wrap" style={{ marginTop: 0 }}>
+                  <table>
+                    <thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th></tr></thead>
+                    <tbody>
+                      {selectedOrder.items?.length ? selectedOrder.items.map((it) => (
+                        <tr key={it.id}>
+                          <td><b>{it.product?.name || `Product #${it.productId}`}</b></td>
+                          <td>{it.quantity}</td>
+                          <td><b>{inr(it.price)}</b></td>
+                        </tr>
+                      )) : (
+                        <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--mut)' }}>No item details found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mha-metric-3">
+                  <div className="mha-metric-box">
+                    <span>Subtotal</span>
+                    <strong>{inr(selectedOrder.subtotal ?? selectedOrder.total)}</strong>
+                  </div>
+                  <div className="mha-metric-box">
+                    <span>Discount</span>
+                    <strong>{inr(selectedOrder.discountAmount ?? 0)}</strong>
+                  </div>
+                  <div className="mha-metric-box">
+                    <span>Order Total</span>
+                    <strong>{inr(selectedOrder.total)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mha-card">
+                <div className="mha-card-head">
+                  <h3>Customer &amp; Shipping</h3>
+                </div>
+                <div style={{ fontSize: '13.5px', lineHeight: 1.65 }}>
+                  <div><b>Customer:</b> {selectedOrder.user?.name || 'Customer'} ({selectedOrder.user?.phone || '—'})</div>
+                  {selectedOrder.user?.email && <div><b>Email:</b> {selectedOrder.user.email}</div>}
+                  {selectedOrder.shippingAddress && (
+                    <div style={{ marginTop: '6px', padding: '10px 12px', borderRadius: '8px', background: 'var(--bg)' }}>
+                      <b>Delivery Address:</b><br />
+                      {selectedOrder.shippingAddress}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mha-card">
+                <div className="mha-card-head">
+                  <h3>Shiprocket &amp; Courier Tracking</h3>
+                  {selectedOrder.shiprocket?.awbCode ? (
+                    <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>Booked</span>
+                  ) : (
+                    <span className="badge">Not Shipped</span>
+                  )}
+                </div>
+                {selectedOrder.shiprocket ? (
+                  <div style={{ fontSize: '13.5px', lineHeight: 1.6 }}>
+                    <div><b>Courier:</b> {selectedOrder.shiprocket.courierName}</div>
+                    {selectedOrder.shiprocket.awbCode && (
+                      <div><b>AWB Code:</b> <code>{selectedOrder.shiprocket.awbCode}</code></div>
                     )}
-                    {canShiprocket && (
-                      <button
-                        type="button"
-                        className="btn sm"
-                        disabled={shipBusyId === o.id}
-                        onClick={() => shipViaShiprocket(o)}
-                      >
-                        {shipBusyId === o.id ? 'Booking…' : 'Shiprocket'}
-                      </button>
-                    )}
-                    {o.shiprocket?.trackingUrl && (
+                    {selectedOrder.shiprocket.trackingUrl && (
                       <a
-                        href={o.shiprocket.trackingUrl}
+                        href={selectedOrder.shiprocket.trackingUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="btn sm teal"
-                        style={{ textDecoration: 'none' }}
+                        style={{ display: 'inline-block', marginTop: '10px', textDecoration: 'none' }}
                       >
-                        Track {o.shiprocket.awbCode ? `(${o.shiprocket.awbCode})` : ''}
+                        Track Live Shipment ↗
                       </a>
                     )}
-                    {canCancel && (
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '13px', color: 'var(--mut)' }}>
+                      Book courier pickup &amp; generate AWB tracking via Shiprocket.
+                    </span>
+                    {selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Refunded' && (
                       <button
                         type="button"
-                        className="btn sm danger"
-                        onClick={() => {
-                          if (confirm(`Cancel Order #${o.orderNumber}?`)) updateStatus(o.id, 'Cancelled');
-                        }}
+                        className="btn sm"
+                        disabled={shipBusyId === selectedOrder.id}
+                        onClick={() => shipViaShiprocket(selectedOrder)}
                       >
-                        Cancel
+                        {shipBusyId === selectedOrder.id ? 'Booking…' : 'Ship via Shiprocket'}
                       </button>
                     )}
-                    {canRefund && (
-                      <button type="button" className="btn sm teal" onClick={() => processRefund(o)}>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mha-prod-side">
+              <div className="mha-card">
+                <div className="mha-card-head">
+                  <h3>Order Status</h3>
+                </div>
+                <label>
+                  Fulfillment Status
+                  <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)}>
+                    {ORDER_STATUSES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Status / Tracking Note
+                  <textarea
+                    rows="3"
+                    value={draftNote}
+                    onChange={(e) => setDraftNote(e.target.value)}
+                    placeholder="Optional delivery or tracking note"
+                  />
+                </label>
+              </div>
+
+              <div className="mha-card">
+                <div className="mha-card-head">
+                  <h3>Payment &amp; Quick Actions</h3>
+                </div>
+                <div style={{ fontSize: '13.5px', lineHeight: 1.65, marginBottom: '12px' }}>
+                  <div><b>Method:</b> {selectedOrder.paymentMethod}</div>
+                  <div>
+                    <b>Payment Status:</b>{' '}
+                    <span className="badge" style={statusColors(selectedOrder.paymentStatus)}>
+                      {selectedOrder.paymentStatus}
+                    </span>
+                  </div>
+                </div>
+                <div className="mha-side-links">
+                  {selectedOrder.paymentStatus === 'Pending' &&
+                    selectedOrder.status !== 'Cancelled' &&
+                    selectedOrder.status !== 'Refunded' && (
+                      <button type="button" className="btn sm teal" onClick={() => markPaid(selectedOrder)}>
+                        Mark as Paid
+                      </button>
+                    )}
+                  {(selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Return Requested') &&
+                    (selectedOrder.paymentStatus === 'Paid' || selectedOrder.paymentStatus === 'Refund Pending') && (
+                      <button type="button" className="btn sm" onClick={() => processRefund(selectedOrder)}>
                         Process Refund
                       </button>
                     )}
-                  </td>
-                </tr>
-              );
-            }) : <tr><td colSpan="6">No orders placed yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mha-bottom-bar">
+            <button type="button" className="btn ghost" onClick={closeOrderDetail}>Back to Orders</button>
+            <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="mha-list-wrap" ref={menuWrapRef}>
+          <table className="mha-list-table">
+            <thead>
+              <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredOrders.length ? filteredOrders.map((o, idx) => {
+                const canRefund =
+                  (o.status === 'Cancelled' || o.status === 'Return Requested') &&
+                  (o.paymentStatus === 'Paid' || o.paymentStatus === 'Refund Pending');
+                const canMarkPaid = o.paymentStatus === 'Pending' && o.status !== 'Cancelled' && o.status !== 'Refunded';
+                const canShiprocket = o.status !== 'Cancelled' && o.status !== 'Refunded' && !o.shiprocket?.awbCode;
+                const canCancel = o.status !== 'Cancelled' && o.status !== 'Delivered' && o.status !== 'Refunded';
+                const isMenuOpen = openMenuId === o.id;
+                const openUp = idx >= filteredOrders.length - 2 && filteredOrders.length > 3;
+                const payStyle = statusColors(o.paymentStatus);
+
+                return (
+                  <tr key={o.id} className="mha-row-clickable" onClick={() => openOrderDetail(o)}>
+                    <td>
+                      <b style={{ display: 'block' }}>{o.orderNumber}</b>
+                      <small style={{ color: 'var(--mut)' }}>
+                        {o.createdAt ? new Date(o.createdAt).toLocaleDateString() : ''}
+                        {o.shiprocket?.awbCode ? ` · AWB: ${o.shiprocket.awbCode}` : ''}
+                      </small>
+                    </td>
+                    <td>
+                      <b style={{ display: 'block' }}>{o.user?.name || 'Customer'}</b>
+                      <small style={{ color: 'var(--mut)' }}>{o.user?.phone || '—'}</small>
+                    </td>
+                    <td><b>{inr(o.total)}</b></td>
+                    <td>
+                      <span>{o.paymentMethod}</span>{' '}
+                      <span className="badge" style={{ background: payStyle.bg, color: payStyle.color }}>
+                        {o.paymentStatus}
+                      </span>
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <select value={o.status} onChange={(e) => updateStatus(o.id, e.target.value)}>
+                        {ORDER_STATUSES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <div className="mha-row-actions">
+                        <button
+                          type="button"
+                          className="mha-icon-action"
+                          title="View order details"
+                          aria-label="View order details"
+                          onClick={() => openOrderDetail(o)}
+                        >
+                          <EyeIcon />
+                        </button>
+                        {canShiprocket ? (
+                          <button
+                            type="button"
+                            className="mha-icon-action"
+                            title="Ship via Shiprocket"
+                            aria-label="Ship via Shiprocket"
+                            disabled={shipBusyId === o.id}
+                            onClick={() => shipViaShiprocket(o)}
+                          >
+                            <TruckIcon />
+                          </button>
+                        ) : o.shiprocket?.trackingUrl ? (
+                          <a
+                            href={o.shiprocket.trackingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mha-icon-action"
+                            title={`Track (${o.shiprocket.awbCode || 'Shiprocket'})`}
+                            aria-label="Track shipment"
+                          >
+                            <TruckIcon />
+                          </a>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={`mha-icon-action ${isMenuOpen ? 'open' : ''}`}
+                          title="More actions"
+                          aria-label="More actions"
+                          onClick={() => setOpenMenuId(isMenuOpen ? null : o.id)}
+                        >
+                          <DotsIcon />
+                        </button>
+
+                        {isMenuOpen && (
+                          <div className={`mha-menu-pop ${openUp ? 'up' : ''}`} role="menu">
+                            <button type="button" className="mha-menu-item" role="menuitem" onClick={() => openOrderDetail(o)}>
+                              <EyeIcon />
+                              <span>View order details</span>
+                            </button>
+                            {canMarkPaid && (
+                              <button type="button" className="mha-menu-item" role="menuitem" onClick={() => markPaid(o)}>
+                                <CheckIcon />
+                                <span>Mark as Paid</span>
+                              </button>
+                            )}
+                            {canShiprocket && (
+                              <button
+                                type="button"
+                                className="mha-menu-item"
+                                role="menuitem"
+                                disabled={shipBusyId === o.id}
+                                onClick={() => shipViaShiprocket(o)}
+                              >
+                                <TruckIcon />
+                                <span>{shipBusyId === o.id ? 'Booking…' : 'Ship via Shiprocket'}</span>
+                              </button>
+                            )}
+                            {o.shiprocket?.trackingUrl && (
+                              <a
+                                href={o.shiprocket.trackingUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mha-menu-item"
+                                role="menuitem"
+                                style={{ textDecoration: 'none' }}
+                                onClick={() => setOpenMenuId(null)}
+                              >
+                                <TruckIcon />
+                                <span>Track Shipment</span>
+                              </a>
+                            )}
+                            {canRefund && (
+                              <button type="button" className="mha-menu-item" role="menuitem" onClick={() => processRefund(o)}>
+                                <RefundIcon />
+                                <span>Process Refund</span>
+                              </button>
+                            )}
+                            {canCancel && (
+                              <button
+                                type="button"
+                                className="mha-menu-item danger"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  if (confirm(`Cancel Order #${o.orderNumber}?`)) updateStatus(o.id, 'Cancelled');
+                                }}
+                              >
+                                <CancelIcon />
+                                <span>Cancel order</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }) : (
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--mut)' }}>No orders found.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }
