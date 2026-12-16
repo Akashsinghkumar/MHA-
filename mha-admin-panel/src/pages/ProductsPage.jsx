@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api.js';
 
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
@@ -36,7 +36,58 @@ const EMPTY_FORM = {
   stock: '50',
   description: '',
   showInStore: true,
+  existingImageUrl: '',
 };
+
+const MegaphoneIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m3 11 18-5v12L3 14v-3z" />
+    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </svg>
+);
+
+const EyeIcon = ({ off }) =>
+  off ? (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94" />
+      <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+
+const DotsIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="5" cy="12" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="19" cy="12" r="1.8" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
+const DuplicateIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
+const TrashIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </svg>
+);
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
@@ -49,6 +100,12 @@ export default function ProductsPage() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [promotingProduct, setPromotingProduct] = useState(null);
+  const [promoteTags, setPromoteTags] = useState([]);
+  const [promoteBusy, setPromoteBusy] = useState(false);
+  const menuWrapRef = useRef(null);
 
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -69,6 +126,16 @@ export default function ProductsPage() {
 
   useEffect(() => {
     load();
+  }, []);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
   useEffect(() => {
@@ -107,13 +174,84 @@ export default function ProductsPage() {
       stock: String(p.stock ?? 50),
       description: p.description || '',
       showInStore: p.isActive !== false,
+      existingImageUrl: p.imageUrl || '',
     });
     setSelectedTags(Array.isArray(p.tags) ? p.tags : []);
     setImageFile(null);
     setPreviewUrl(resolveImg(p.imageUrl));
     setShowNewCat(false);
+    setOpenMenuId(null);
     setEditorOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function startDuplicate(p) {
+    setErr('');
+    setMsg('');
+    setEditing(null);
+    setForm({
+      name: `${p.name || 'Product'} (Copy)`,
+      categoryId: String(p.categoryId || p.category?.id || categories[0]?.id || ''),
+      subcategory: p.subcategory || '',
+      brand: p.brand || 'MHA',
+      actualPrice: String(p.actualPrice ?? ''),
+      offerPrice: String(p.offerPrice ?? ''),
+      rating: String(p.rating ?? 4.5),
+      stock: String(p.stock ?? 50),
+      description: p.description || '',
+      showInStore: true,
+      existingImageUrl: p.imageUrl || '',
+    });
+    setSelectedTags(Array.isArray(p.tags) ? p.tags : []);
+    setImageFile(null);
+    setPreviewUrl(resolveImg(p.imageUrl));
+    setShowNewCat(false);
+    setOpenMenuId(null);
+    setEditorOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openPromote(p) {
+    setOpenMenuId(null);
+    setPromotingProduct(p);
+    setPromoteTags(Array.isArray(p.tags) ? p.tags : []);
+  }
+
+  async function savePromoteTags() {
+    if (!promotingProduct) return;
+    setPromoteBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      await apiFetch(`/admin/products/${promotingProduct.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ tags: promoteTags }),
+      });
+      setMsg(`Updated promotion tags for "${promotingProduct.name}".`);
+      setPromotingProduct(null);
+      load();
+    } catch (e) {
+      setErr(e.message || 'Could not update promotion tags');
+    } finally {
+      setPromoteBusy(false);
+    }
+  }
+
+  async function toggleStoreVisibility(p) {
+    setOpenMenuId(null);
+    setErr('');
+    setMsg('');
+    try {
+      const nextActive = p.isActive === false;
+      await apiFetch(`/admin/products/${p.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      setMsg(`"${p.name}" is now ${nextActive ? 'visible in online store' : 'hidden from store'}.`);
+      load();
+    } catch (e) {
+      setErr(e.message || 'Could not update visibility');
+    }
   }
 
   function closeEditor() {
@@ -183,6 +321,8 @@ export default function ProductsPage() {
       fd.set('tags', JSON.stringify(selectedTags));
       if (imageFile) {
         fd.set('image', imageFile);
+      } else if (!editing && form.existingImageUrl) {
+        fd.set('imageUrl', form.existingImageUrl);
       }
 
       if (editing) {
@@ -202,10 +342,27 @@ export default function ProductsPage() {
   }
 
   async function handleRemove(id) {
+    setOpenMenuId(null);
     if (!confirm('Deactivate this product?')) return;
     await apiFetch(`/admin/products/${id}`, { method: 'DELETE' });
+    setSelectedIds((prev) => prev.filter((x) => x !== id));
     setMsg('Product removed.');
     load();
+  }
+
+  async function handleBulkRemove() {
+    if (!selectedIds.length) return;
+    if (!confirm(`Deactivate ${selectedIds.length} selected product(s)?`)) return;
+    setErr('');
+    setMsg('');
+    try {
+      await Promise.all(selectedIds.map((id) => apiFetch(`/admin/products/${id}`, { method: 'DELETE' })));
+      setMsg(`Deactivated ${selectedIds.length} product(s).`);
+      setSelectedIds([]);
+      load();
+    } catch (e) {
+      setErr(e.message || 'Bulk delete failed');
+    }
   }
 
   const actualNum = Number(form.actualPrice) || 0;
@@ -485,8 +642,15 @@ export default function ProductsPage() {
         </form>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        <h3 style={{ margin: 0 }}>All Products ({filteredProducts.length})</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0 }}>All Products ({filteredProducts.length})</h3>
+          {selectedIds.length > 0 && (
+            <button type="button" className="btn sm danger" onClick={handleBulkRemove}>
+              Delete Selected ({selectedIds.length})
+            </button>
+          )}
+        </div>
         <input
           type="text"
           value={search}
@@ -496,35 +660,163 @@ export default function ProductsPage() {
         />
       </div>
 
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>ID</th><th>Product</th><th>Category</th><th>Offer / Actual</th><th>Home Tags</th><th>Stock</th><th>Actions</th></tr></thead>
-          <tbody>
-            {filteredProducts.map((p) => (
-              <tr key={p.id}>
-                <td>#{p.id}</td>
-                <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    {p.imageUrl && (
-                      <img
-                        src={resolveImg(p.imageUrl)}
-                        alt={p.name}
-                        style={{ width: '38px', height: '38px', borderRadius: '8px', objectFit: 'cover', flexShrink: 0 }}
-                      />
-                    )}
-                    <b>{p.name}</b>
-                  </div>
-                </td>
-                <td>{p.category?.name} · {p.subcategory}</td>
-                <td>{inr(p.offerPrice)} <small style={{ color: 'var(--mut)', textDecoration: 'line-through' }}>{inr(p.actualPrice)}</small></td>
-                <td>{(p.tags || []).join(', ') || '—'}</td>
-                <td>{p.stock}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <button className="btn teal sm" type="button" onClick={() => startEdit(p)}>Edit</button>{' '}
-                  <button className="btn danger sm" type="button" onClick={() => handleRemove(p.id)}>Remove</button>
-                </td>
-              </tr>
+      {promotingProduct && (
+        <div className="card-box" style={{ borderColor: 'var(--brand)', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <h4 style={{ margin: 0, color: 'var(--brand)' }}>Promote Product: {promotingProduct.name}</h4>
+            <button type="button" className="btn sm ghost" onClick={() => setPromotingProduct(null)}>Close</button>
+          </div>
+          <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--mut)' }}>
+            Select Home page showcase sections where this product should be promoted:
+          </p>
+          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            {HOME_TAGS.map((tag) => (
+              <label key={tag} className="wix-check-item" style={{ width: 'auto' }}>
+                <input
+                  type="checkbox"
+                  checked={promoteTags.includes(tag)}
+                  onChange={() =>
+                    setPromoteTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
+                  }
+                />
+                <span>{tag}</span>
+              </label>
             ))}
+          </div>
+          <button type="button" className="btn sm teal" disabled={promoteBusy} onClick={savePromoteTags}>
+            {promoteBusy ? 'Saving…' : 'Save Promotion'}
+          </button>
+        </div>
+      )}
+
+      <div className="wix-list-wrap" ref={menuWrapRef}>
+        <table className="wix-list-table">
+          <thead>
+            <tr>
+              <th style={{ width: '40px' }}>
+                <input
+                  type="checkbox"
+                  className="wix-row-check"
+                  aria-label="Select all products"
+                  checked={filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.includes(p.id))}
+                  onChange={(e) => {
+                    if (e.target.checked) setSelectedIds(filteredProducts.map((p) => p.id));
+                    else setSelectedIds([]);
+                  }}
+                />
+              </th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>SKU</th>
+              <th>Price</th>
+              <th>Inventory</th>
+              <th style={{ textAlign: 'right' }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredProducts.map((p, idx) => {
+              const isChecked = selectedIds.includes(p.id);
+              const isMenuOpen = openMenuId === p.id;
+              const openUp = idx >= filteredProducts.length - 2 && filteredProducts.length > 3;
+              const inStock = Number(p.stock || 0) > 0;
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      className="wix-row-check"
+                      aria-label={`Select ${p.name}`}
+                      checked={isChecked}
+                      onChange={(e) => {
+                        if (e.target.checked) setSelectedIds((prev) => [...new Set([...prev, p.id])]);
+                        else setSelectedIds((prev) => prev.filter((x) => x !== p.id));
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      {p.imageUrl && (
+                        <img
+                          src={resolveImg(p.imageUrl)}
+                          alt={p.name}
+                          style={{ width: '44px', height: '44px', borderRadius: '8px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--ln)' }}
+                        />
+                      )}
+                      <div>
+                        <b style={{ display: 'block', lineHeight: 1.3 }}>{p.name}</b>
+                        <small style={{ color: 'var(--mut)' }}>
+                          {p.subcategory || p.brand || 'MHA'}
+                          {Array.isArray(p.tags) && p.tags.length ? ` · ${p.tags.join(', ')}` : ''}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{p.category?.name || 'Physical'}</td>
+                  <td><code style={{ fontSize: '12.5px', color: 'var(--mut)' }}>MHA-{String(p.id).padStart(4, '0')}</code></td>
+                  <td>
+                    <b>{inr(p.offerPrice)}</b>{' '}
+                    <small style={{ color: 'var(--mut)', textDecoration: 'line-through' }}>{inr(p.actualPrice)}</small>
+                  </td>
+                  <td>
+                    <span style={{ color: inStock ? '#15803d' : '#dc2626', fontWeight: 700, fontSize: '13px' }}>
+                      {inStock ? `In stock (${p.stock})` : 'Out of stock'}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div className="wix-row-actions">
+                      <button
+                        type="button"
+                        className="wix-icon-action"
+                        title="Promote this product"
+                        aria-label="Promote this product"
+                        onClick={() => openPromote(p)}
+                      >
+                        <MegaphoneIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="wix-icon-action"
+                        title={p.isActive === false ? 'Show in online store' : 'Visible in online store (click to hide)'}
+                        aria-label="Toggle store visibility"
+                        onClick={() => toggleStoreVisibility(p)}
+                      >
+                        <EyeIcon off={p.isActive === false} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`wix-icon-action ${isMenuOpen ? 'open' : ''}`}
+                        title="More actions"
+                        aria-label="More actions"
+                        onClick={() => setOpenMenuId(isMenuOpen ? null : p.id)}
+                      >
+                        <DotsIcon />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div className={`wix-menu-pop ${openUp ? 'up' : ''}`} role="menu">
+                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => openPromote(p)}>
+                            <MegaphoneIcon />
+                            <span>Promote this product</span>
+                          </button>
+                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => startEdit(p)}>
+                            <EditIcon />
+                            <span>Edit product</span>
+                          </button>
+                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => startDuplicate(p)}>
+                            <DuplicateIcon />
+                            <span>Duplicate</span>
+                          </button>
+                          <button type="button" className="wix-menu-item danger" role="menuitem" onClick={() => handleRemove(p.id)}>
+                            <TrashIcon />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
