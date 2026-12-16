@@ -116,6 +116,7 @@ export default function ProductsPage() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewIsVideo, setPreviewIsVideo] = useState(false);
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
+  const [heroMenuOpen, setHeroMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -125,6 +126,7 @@ export default function ProductsPage() {
   const [promoteBusy, setPromoteBusy] = useState(false);
   const menuWrapRef = useRef(null);
   const mediaMenuRef = useRef(null);
+  const heroMenuRef = useRef(null);
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
 
@@ -157,6 +159,9 @@ export default function ProductsPage() {
       if (mediaMenuRef.current && !mediaMenuRef.current.contains(e.target)) {
         setMediaMenuOpen(false);
       }
+      if (heroMenuRef.current && !heroMenuRef.current.contains(e.target)) {
+        setHeroMenuOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
@@ -184,6 +189,7 @@ export default function ProductsPage() {
     setPreviewUrl('');
     setPreviewIsVideo(false);
     setMediaMenuOpen(false);
+    setHeroMenuOpen(false);
     setShowNewCat(false);
     setEditorOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -307,6 +313,7 @@ export default function ProductsPage() {
     setPreviewUrl('');
     setPreviewIsVideo(false);
     setMediaMenuOpen(false);
+    setHeroMenuOpen(false);
     setShowNewCat(false);
   }
 
@@ -490,9 +497,17 @@ export default function ProductsPage() {
       {editorOpen && (
         <form onSubmit={handleSave} className="wix-prod-shell" style={{ marginBottom: '22px' }}>
           <div className="wix-prod-hero">
-            {previewUrl && (
-              <div className="wix-prod-hero-bg" style={{ backgroundImage: `url("${previewUrl}")` }} />
-            )}
+            <div className="wix-prod-hero-bg-wrap">
+              {(previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)) && (
+                <div
+                  className="wix-prod-hero-bg"
+                  style={{
+                    backgroundImage: `url("${previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)}")`,
+                  }}
+                />
+              )}
+              <div className="wix-prod-hero-scrim" />
+            </div>
             <div className="wix-prod-hero-left">
               <div className="wix-prod-crumb">
                 <button type="button" onClick={closeEditor}>Products</button>
@@ -503,16 +518,48 @@ export default function ProductsPage() {
                 {form.name.trim() || (editing ? `Edit Product #${editing.id}` : 'Add New Product')}
               </h2>
             </div>
-            <div className="wix-prod-hero-actions">
+            <div className="wix-prod-hero-actions" ref={heroMenuRef}>
               {editing && (
-                <button
-                  type="button"
-                  className="wix-pill-cancel"
-                  title="Duplicate product"
-                  onClick={() => startDuplicate(editing)}
-                >
-                  Duplicate
-                </button>
+                <div style={{ position: 'relative' }}>
+                  <button
+                    type="button"
+                    className="wix-hero-dots-btn"
+                    title="Product actions"
+                    aria-label="Product actions"
+                    onClick={() => setHeroMenuOpen((prev) => !prev)}
+                  >
+                    <DotsIcon />
+                  </button>
+                  {heroMenuOpen && (
+                    <div className="wix-menu-pop" role="menu">
+                      <button
+                        type="button"
+                        className="wix-menu-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setHeroMenuOpen(false);
+                          startDuplicate(editing);
+                        }}
+                      >
+                        <DuplicateIcon />
+                        <span>Duplicate</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="wix-menu-item danger"
+                        role="menuitem"
+                        onClick={() => {
+                          setHeroMenuOpen(false);
+                          handleRemove(editing.id);
+                          closeEditor();
+                        }}
+                      >
+                        <TrashIcon />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
               <button type="button" className="wix-pill-cancel" onClick={closeEditor}>
                 Cancel
