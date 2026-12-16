@@ -1063,20 +1063,21 @@ td {
   border-radius: 14px;
   overflow: hidden;
   pointer-events: none;
+  z-index: 0;
 }
-.wix-prod-hero-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  opacity: 0.95;
-  filter: blur(22px);
-  transform: scale(1.18);
+.wix-prod-hero-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  filter: blur(14px) saturate(1.15);
+  transform: scale(1.15);
 }
 .wix-prod-hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.44) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.38) 100%);
 }
 .wix-prod-hero-left {
   position: relative;

@@ -499,11 +499,10 @@ export default function ProductsPage() {
           <div className="wix-prod-hero">
             <div className="wix-prod-hero-bg-wrap">
               {(previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)) && (
-                <div
-                  className="wix-prod-hero-bg"
-                  style={{
-                    backgroundImage: `url("${previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)}")`,
-                  }}
+                <img
+                  className="wix-prod-hero-bg-img"
+                  src={previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)}
+                  alt=""
                 />
               )}
               <div className="wix-prod-hero-scrim" />
