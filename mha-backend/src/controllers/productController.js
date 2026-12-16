@@ -78,7 +78,10 @@ export async function listProducts(req, res, next) {
         orderBy,
         skip,
         take,
-        include: { category: { select: { id: true, name: true, slug: true } } },
+        include: {
+          category: { select: { id: true, name: true, slug: true } },
+          images: { orderBy: { sortOrder: 'asc' } },
+        },
       }),
       prisma.product.count({ where }),
     ]);

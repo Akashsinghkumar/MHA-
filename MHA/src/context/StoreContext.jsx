@@ -112,7 +112,18 @@ export function StoreProvider({ children }) {
             accentColor: p.accentColor || '#eff5fa',
             imageUrl: p.imageUrl?.startsWith('/uploads/')
               ? resolveBackendImage(p.imageUrl)
-              : `${import.meta.env.BASE_URL}${String(p.imageUrl || 'image/AllEle.webp').replace(/^\/+/, '')}`,
+              : p.imageUrl?.startsWith('http://') || p.imageUrl?.startsWith('https://')
+                ? p.imageUrl
+                : `${import.meta.env.BASE_URL}${String(p.imageUrl || 'image/AllEle.webp').replace(/^\/+/, '')}`,
+            images: Array.isArray(p.images)
+              ? p.images.map((m) =>
+                  m.imageUrl?.startsWith('/uploads/')
+                    ? resolveBackendImage(m.imageUrl)
+                    : m.imageUrl?.startsWith('http://') || m.imageUrl?.startsWith('https://')
+                      ? m.imageUrl
+                      : `${import.meta.env.BASE_URL}${String(m.imageUrl || '').replace(/^\/+/, '')}`
+                )
+              : [],
             tags: Array.isArray(p.tags) ? p.tags : [],
           }))
         );

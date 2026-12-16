@@ -23,6 +23,11 @@ function resolveImg(url) {
   return `${API_ORIGIN}/${clean}`;
 }
 
+function isVideoMedia(url) {
+  const clean = String(url || '').toLowerCase();
+  return /\.(mp4|webm|mov)(\?|$)/.test(clean) || clean.includes('/video/upload/');
+}
+
 function toSlug(val) {
   return String(val || '')
     .trim()
@@ -104,7 +109,13 @@ export default function ProductsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedTags, setSelectedTags] = useState([]);
   const [imageFile, setImageFile] = useState(null);
+  const [extraImageFiles, setExtraImageFiles] = useState([]);
+  const [videoFile, setVideoFile] = useState(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState('');
+  const [keptMediaUrls, setKeptMediaUrls] = useState([]);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [previewIsVideo, setPreviewIsVideo] = useState(false);
+  const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -113,6 +124,9 @@ export default function ProductsPage() {
   const [promoteTags, setPromoteTags] = useState([]);
   const [promoteBusy, setPromoteBusy] = useState(false);
   const menuWrapRef = useRef(null);
+  const mediaMenuRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const videoInputRef = useRef(null);
 
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -140,6 +154,9 @@ export default function ProductsPage() {
       if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
         setOpenMenuId(null);
       }
+      if (mediaMenuRef.current && !mediaMenuRef.current.contains(e.target)) {
+        setMediaMenuOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
@@ -160,7 +177,13 @@ export default function ProductsPage() {
     setForm({ ...EMPTY_FORM, categoryId: String(categories[0]?.id || '') });
     setSelectedTags([]);
     setImageFile(null);
+    setExtraImageFiles([]);
+    setVideoFile(null);
+    setVideoPreviewUrl('');
+    setKeptMediaUrls([]);
     setPreviewUrl('');
+    setPreviewIsVideo(false);
+    setMediaMenuOpen(false);
     setShowNewCat(false);
     setEditorOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -185,7 +208,13 @@ export default function ProductsPage() {
     });
     setSelectedTags(Array.isArray(p.tags) ? p.tags : []);
     setImageFile(null);
+    setExtraImageFiles([]);
+    setVideoFile(null);
+    setVideoPreviewUrl('');
+    setKeptMediaUrls(Array.isArray(p.images) ? p.images.map((m) => m.imageUrl).filter(Boolean) : []);
     setPreviewUrl(resolveImg(p.imageUrl));
+    setPreviewIsVideo(isVideoMedia(p.imageUrl));
+    setMediaMenuOpen(false);
     setShowNewCat(false);
     setOpenMenuId(null);
     setEditorOpen(true);
@@ -211,7 +240,13 @@ export default function ProductsPage() {
     });
     setSelectedTags(Array.isArray(p.tags) ? p.tags : []);
     setImageFile(null);
+    setExtraImageFiles([]);
+    setVideoFile(null);
+    setVideoPreviewUrl('');
+    setKeptMediaUrls([]);
     setPreviewUrl(resolveImg(p.imageUrl));
+    setPreviewIsVideo(isVideoMedia(p.imageUrl));
+    setMediaMenuOpen(false);
     setShowNewCat(false);
     setOpenMenuId(null);
     setEditorOpen(true);
@@ -265,7 +300,13 @@ export default function ProductsPage() {
     setEditorOpen(false);
     setEditing(null);
     setImageFile(null);
+    setExtraImageFiles([]);
+    setVideoFile(null);
+    setVideoPreviewUrl('');
+    setKeptMediaUrls([]);
     setPreviewUrl('');
+    setPreviewIsVideo(false);
+    setMediaMenuOpen(false);
     setShowNewCat(false);
   }
 
@@ -274,10 +315,38 @@ export default function ProductsPage() {
   }
 
   function handleImageSelect(e) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setMediaMenuOpen(false);
+    if (!imageFile && !form.existingImageUrl) {
+      const [first, ...rest] = files;
+      setImageFile(first);
+      const url = URL.createObjectURL(first);
+      setPreviewUrl(url);
+      setPreviewIsVideo(false);
+      if (rest.length) setExtraImageFiles((prev) => [...prev, ...rest]);
+    } else if (!imageFile && files.length === 1) {
+      setImageFile(files[0]);
+      setPreviewUrl(URL.createObjectURL(files[0]));
+      setPreviewIsVideo(false);
+    } else {
+      setExtraImageFiles((prev) => [...prev, ...files]);
+      setPreviewUrl(URL.createObjectURL(files[0]));
+      setPreviewIsVideo(false);
+    }
+    e.target.value = '';
+  }
+
+  function handleVideoSelect(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImageFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setMediaMenuOpen(false);
+    const vUrl = URL.createObjectURL(file);
+    setVideoFile(file);
+    setVideoPreviewUrl(vUrl);
+    setPreviewUrl(vUrl);
+    setPreviewIsVideo(true);
+    e.target.value = '';
   }
 
   async function handleCreateCategory(e) {
@@ -332,6 +401,13 @@ export default function ProductsPage() {
         fd.set('imageUrl', form.existingImageUrl);
       } else if (!editing && form.existingImageUrl) {
         fd.set('imageUrl', form.existingImageUrl);
+      }
+      extraImageFiles.forEach((f) => fd.append('extraImages', f));
+      if (videoFile) {
+        fd.set('video', videoFile);
+      }
+      if (editing) {
+        fd.set('keepMediaUrls', JSON.stringify(keptMediaUrls));
       }
 
       if (editing) {
@@ -452,33 +528,184 @@ export default function ProductsPage() {
               <div className="wix-card">
                 <div className="wix-card-head">
                   <h3>Images and videos</h3>
-                  <small style={{ color: 'var(--mut)' }}>800 × 800 px · 1:1 Square</small>
+                  <small style={{ color: 'var(--mut)' }}>Images (800×800) · Videos (MP4/WebM up to 25MB)</small>
                 </div>
                 <div className="wix-media-row">
                   <div className="wix-media-main">
                     {previewUrl ? (
-                      <img src={previewUrl} alt={form.name || 'Product preview'} />
+                      previewIsVideo ? (
+                        <video
+                          src={previewUrl}
+                          controls
+                          playsInline
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <img src={previewUrl} alt={form.name || 'Product preview'} />
+                      )
                     ) : (
                       <span style={{ color: 'var(--mut)', fontSize: '12.5px', textAlign: 'center', padding: '12px' }}>
-                        No image selected
+                        No media selected
                       </span>
                     )}
                   </div>
-                  {previewUrl && (
-                    <div className="wix-media-thumb">
-                      <img src={previewUrl} alt="Thumbnail" />
+
+                  {(imageFile || form.existingImageUrl) && (
+                    <div
+                      className={`wix-media-thumb ${previewUrl === (imageFile ? previewUrl : resolveImg(form.existingImageUrl)) && !previewIsVideo ? 'active' : ''}`}
+                      onClick={() => {
+                        setPreviewUrl(imageFile ? URL.createObjectURL(imageFile) : resolveImg(form.existingImageUrl));
+                        setPreviewIsVideo(false);
+                      }}
+                    >
+                      <img src={imageFile ? URL.createObjectURL(imageFile) : resolveImg(form.existingImageUrl)} alt="Main thumbnail" />
                     </div>
                   )}
-                  <label className="wix-media-add">
+
+                  {keptMediaUrls.map((rawUrl, i) => {
+                    const resolved = resolveImg(rawUrl);
+                    const vid = isVideoMedia(rawUrl);
+                    return (
+                      <div
+                        key={`${rawUrl}-${i}`}
+                        className={`wix-media-thumb ${previewUrl === resolved ? 'active' : ''}`}
+                        onClick={() => {
+                          setPreviewUrl(resolved);
+                          setPreviewIsVideo(vid);
+                        }}
+                      >
+                        {vid ? (
+                          <div style={{ width: '100%', height: '100%', background: '#1e293b', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '11px', fontWeight: 700 }}>
+                            ▶ Video
+                          </div>
+                        ) : (
+                          <img src={resolved} alt={`Media ${i + 1}`} />
+                        )}
+                        <button
+                          type="button"
+                          className="wix-media-remove"
+                          title="Remove"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setKeptMediaUrls((prev) => prev.filter((_, idx) => idx !== i));
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  {extraImageFiles.map((f, i) => {
+                    const objUrl = URL.createObjectURL(f);
+                    return (
+                      <div
+                        key={`extra-${f.name}-${i}`}
+                        className="wix-media-thumb"
+                        onClick={() => {
+                          setPreviewUrl(objUrl);
+                          setPreviewIsVideo(false);
+                        }}
+                      >
+                        <img src={objUrl} alt={f.name} />
+                        <button
+                          type="button"
+                          className="wix-media-remove"
+                          title="Remove"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExtraImageFiles((prev) => prev.filter((_, idx) => idx !== i));
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  {videoPreviewUrl && (
+                    <div
+                      className={`wix-media-thumb ${previewUrl === videoPreviewUrl ? 'active' : ''}`}
+                      onClick={() => {
+                        setPreviewUrl(videoPreviewUrl);
+                        setPreviewIsVideo(true);
+                      }}
+                    >
+                      <div style={{ width: '100%', height: '100%', background: '#1e293b', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '11px', fontWeight: 700 }}>
+                        ▶ Video
+                      </div>
+                      <button
+                        type="button"
+                        className="wix-media-remove"
+                        title="Remove video"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setVideoFile(null);
+                          setVideoPreviewUrl('');
+                          setPreviewUrl(resolveImg(form.existingImageUrl));
+                          setPreviewIsVideo(false);
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="wix-media-add-wrap" ref={mediaMenuRef}>
+                    <button
+                      type="button"
+                      className="wix-media-add"
+                      onClick={() => setMediaMenuOpen((prev) => !prev)}
+                      title="Add image or video"
+                    >
+                      <span style={{ fontSize: '28px', lineHeight: 1, fontWeight: 400 }}>+</span>
+                      <span>Add Media</span>
+                    </button>
+
                     <input
+                      ref={imageInputRef}
                       type="file"
                       accept="image/*"
+                      multiple
                       style={{ display: 'none' }}
                       onChange={handleImageSelect}
                     />
-                    <span style={{ fontSize: '28px', lineHeight: 1, fontWeight: 400 }}>+</span>
-                    <span>{previewUrl ? 'Replace Image' : 'Add Image'}</span>
-                  </label>
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      style={{ display: 'none' }}
+                      onChange={handleVideoSelect}
+                    />
+
+                    {mediaMenuOpen && (
+                      <div className="wix-media-popover">
+                        <button
+                          type="button"
+                          className="wix-media-choice"
+                          onClick={() => imageInputRef.current?.click()}
+                        >
+                          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="3" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <path d="m21 15-5-5L5 21" />
+                          </svg>
+                          <span>IMAGES</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="wix-media-choice"
+                          onClick={() => videoInputRef.current?.click()}
+                        >
+                          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <polygon points="23 7 16 12 23 17 23 7" />
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                          </svg>
+                          <span>VIDEOS</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <label style={{ marginTop: '12px' }}>
                   Or Paste Image URL (Optional)
@@ -489,6 +716,7 @@ export default function ProductsPage() {
                       setImageFile(null);
                       setForm({ ...form, existingImageUrl: nextUrl });
                       setPreviewUrl(resolveImg(nextUrl));
+                      setPreviewIsVideo(isVideoMedia(nextUrl));
                     }}
                     placeholder="https://... or /image/AllEle.webp"
                   />

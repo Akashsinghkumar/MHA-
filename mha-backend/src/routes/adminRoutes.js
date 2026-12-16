@@ -98,8 +98,14 @@ router.put('/staff/:id', requirePermission('*'), adminUpdateStaff);
 router.delete('/staff/:id', requirePermission('*'), adminDeleteStaff);
 router.get('/dashboard', getDashboardStats);
 
-router.post('/products', requirePermission('products'), upload.single('image'), adminCreateProduct);
-router.put('/products/:id', requirePermission('products'), upload.single('image'), adminUpdateProduct);
+const uploadProductMedia = upload.fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'extraImages', maxCount: 8 },
+  { name: 'video', maxCount: 1 },
+]);
+
+router.post('/products', requirePermission('products'), uploadProductMedia, adminCreateProduct);
+router.put('/products/:id', requirePermission('products'), uploadProductMedia, adminUpdateProduct);
 router.delete('/products/:id', requirePermission('products'), adminDeleteProduct);
 router.post('/categories', requirePermission('categories'), upload.single('image'), adminUpsertCategory);
 

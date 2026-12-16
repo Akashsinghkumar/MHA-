@@ -667,7 +667,17 @@ export async function adminCreateProduct(req, res, next) {
       stock,
       tags,
     } = req.body;
-    const imageUrl = req.file ? await getUploadedFileUrl(req.file) : req.body.imageUrl || '/image/AllEle.webp';
+    const mainFile = req.files?.image?.[0] || req.file;
+    const extraFiles = req.files?.extraImages || [];
+    const videoFile = req.files?.video?.[0];
+
+    const [imageUrl, extraUrls, videoUrl] = await Promise.all([
+      mainFile ? getUploadedFileUrl(mainFile) : Promise.resolve(req.body.imageUrl || '/image/AllEle.webp'),
+      Promise.all(extraFiles.map((f) => getUploadedFileUrl(f))),
+      videoFile ? getUploadedFileUrl(videoFile) : Promise.resolve(null),
+    ]);
+
+    const galleryMedia = [...extraUrls, ...(videoUrl ? [videoUrl] : [])].filter(Boolean);
 
     const product = await prisma.product.create({
       data: {
@@ -686,7 +696,15 @@ export async function adminCreateProduct(req, res, next) {
           : typeof tags === 'string' && tags.startsWith('[')
             ? JSON.parse(tags)
             : [],
+        ...(galleryMedia.length
+          ? {
+              images: {
+                create: galleryMedia.map((url, idx) => ({ imageUrl: url, sortOrder: idx })),
+              },
+            }
+          : {}),
       },
+      include: { images: true },
     });
 
     await logAdminAction(req.admin.id, 'CREATE_PRODUCT', `Created product #${product.id}: ${product.name}`, req.ip);
@@ -699,18 +717,55 @@ export async function adminCreateProduct(req, res, next) {
 export async function adminUpdateProduct(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const data = { ...req.body };
-    if (req.file) data.imageUrl = await getUploadedFileUrl(req.file);
+    const { keepMediaUrls, ...restBody } = req.body;
+    const data = { ...restBody };
+    const mainFile = req.files?.image?.[0] || req.file;
+    const extraFiles = req.files?.extraImages || [];
+    const videoFile = req.files?.video?.[0];
+
+    if (mainFile) data.imageUrl = await getUploadedFileUrl(mainFile);
     if (data.categoryId) data.categoryId = Number(data.categoryId);
     if (data.actualPrice) data.actualPrice = Number(data.actualPrice);
     if (data.offerPrice) data.offerPrice = Number(data.offerPrice);
     if (data.rating !== undefined) data.rating = Number(data.rating);
     if (data.stock !== undefined) data.stock = Number(data.stock);
+    if (typeof data.isActive === 'string') data.isActive = data.isActive === 'true';
     if (typeof data.tags === 'string') {
       try { data.tags = JSON.parse(data.tags); } catch { data.tags = [data.tags]; }
     }
 
-    const product = await prisma.product.update({ where: { id }, data });
+    const [extraUrls, videoUrl] = await Promise.all([
+      Promise.all(extraFiles.map((f) => getUploadedFileUrl(f))),
+      videoFile ? getUploadedFileUrl(videoFile) : Promise.resolve(null),
+    ]);
+
+    if (keepMediaUrls !== undefined || extraUrls.length > 0 || videoUrl) {
+      let kept = [];
+      if (typeof keepMediaUrls === 'string') {
+        try {
+          const parsed = JSON.parse(keepMediaUrls);
+          if (Array.isArray(parsed)) kept = parsed.filter(Boolean);
+        } catch {}
+      } else if (Array.isArray(keepMediaUrls)) {
+        kept = keepMediaUrls.filter(Boolean);
+      } else {
+        const existingMedia = await prisma.productImage.findMany({
+          where: { productId: id },
+          orderBy: { sortOrder: 'asc' },
+          select: { imageUrl: true },
+        });
+        kept = existingMedia.map((m) => m.imageUrl);
+      }
+      const nextMedia = [...kept, ...extraUrls, ...(videoUrl ? [videoUrl] : [])].filter(Boolean);
+      await prisma.productImage.deleteMany({ where: { productId: id } });
+      if (nextMedia.length > 0) {
+        await prisma.productImage.createMany({
+          data: nextMedia.map((url, idx) => ({ productId: id, imageUrl: url, sortOrder: idx })),
+        });
+      }
+    }
+
+    const product = await prisma.product.update({ where: { id }, data, include: { images: true } });
     await logAdminAction(req.admin.id, 'UPDATE_PRODUCT', `Updated product #${id}`, req.ip);
     res.json({ product });
   } catch (err) {
