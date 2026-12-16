@@ -837,10 +837,6 @@ export default function ProductsPage() {
                     <span>{form.brand || 'MHA'} · {form.subcategory || 'Standard Quality'}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
-                    <b style={{ color: 'var(--ink)' }}>Return &amp; Refund Policy</b>
-                    <span>7-Day Easy Return &amp; Replacement</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
                     <b style={{ color: 'var(--ink)' }}>Shipping Info</b>
                     <span>Fast Dispatch from MHA Warehouse</span>
                   </div>

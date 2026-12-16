@@ -292,23 +292,6 @@ export default function MemberPortalPage({ section = 'member' }) {
                                       Cancel
                                     </button>
                                   )}
-                                  {o.status === 'Delivered' && (
-                                    <button
-                                      type="button"
-                                      className="mb o"
-                                      onClick={async () => {
-                                        const reason = prompt('Enter reason for return / refund:');
-                                        if (!reason || reason.trim().length < 5) return;
-                                        try {
-                                          await apiFetch(`/orders/${o.id}/return`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
-                                          toast('Return request submitted');
-                                          loadMember();
-                                        } catch (err) { toast(err.message); }
-                                      }}
-                                    >
-                                      Return / Refund
-                                    </button>
-                                  )}
                                 </td>
                               </tr>
                               );

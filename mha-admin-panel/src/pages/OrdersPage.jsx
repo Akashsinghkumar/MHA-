@@ -8,7 +8,6 @@ const ORDER_STATUSES = [
   'Out for delivery',
   'Delivered',
   'Cancelled',
-  'Return Requested',
   'Refunded',
 ];
 
