@@ -23,6 +23,7 @@ import { processOrderMlmRewards, runMonthlyFundClosing, runMonthlySalaryClosing 
 import {
   createShiprocketShipment,
   formatShiprocketNote,
+  isShiprocketConfigured,
   parseShiprocketNote,
   trackShiprocketByAwb,
 } from '../services/shiprocketService.js';
@@ -810,6 +811,18 @@ export async function adminUpsertCategory(req, res, next) {
 
 // ==================== ORDERS & PAYMENTS ====================
 
+function mapShiprocketLiveStatus(raw) {
+  const s = String(raw || '').toUpperCase();
+  if (!s) return null;
+  if (s.includes('DELIVERED')) return 'Delivered';
+  if (s.includes('OUT FOR DELIVERY')) return 'Out for delivery';
+  if (s.includes('PICKED UP') || s.includes('IN TRANSIT') || s.includes('SHIPPED') || s.includes('DISPATCH')) {
+    return 'Shipped';
+  }
+  if (s.includes('CANCEL')) return 'Cancelled';
+  return null;
+}
+
 export async function adminListOrders(req, res, next) {
   try {
     const { status } = req.query;
@@ -823,6 +836,34 @@ export async function adminListOrders(req, res, next) {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    if (isShiprocketConfigured()) {
+      const toSync = orders
+        .filter((o) => !['Delivered', 'Cancelled'].includes(o.status))
+        .map((o) => ({ order: o, sr: parseShiprocketNote(o.statusNote) }))
+        .filter((item) => Boolean(item.sr?.awbCode))
+        .slice(0, 10);
+
+      await Promise.all(
+        toSync.map(async ({ order, sr }) => {
+          try {
+            const trackRes = await trackShiprocketByAwb(sr.awbCode);
+            const liveRaw =
+              trackRes?.tracking_data?.shipment_track?.[0]?.current_status ||
+              trackRes?.tracking_data?.track_status ||
+              '';
+            const mapped = mapShiprocketLiveStatus(liveRaw);
+            if (mapped && mapped !== order.status) {
+              await prisma.order.update({ where: { id: order.id }, data: { status: mapped } });
+              order.status = mapped;
+            }
+          } catch {
+            // Skip transient Shiprocket tracking errors
+          }
+        })
+      );
+    }
+
     res.json({
       orders: orders.map((o) => ({
         ...o,

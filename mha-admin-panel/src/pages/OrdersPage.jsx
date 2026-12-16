@@ -8,7 +8,6 @@ const ORDER_STATUSES = [
   'Out for delivery',
   'Delivered',
   'Cancelled',
-  'Refunded',
 ];
 
 const EyeIcon = () => (
@@ -41,86 +40,11 @@ const CheckIcon = () => (
   </svg>
 );
 
-const RefundIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-    <path d="M3 3v5h5" />
-  </svg>
-);
-
-const CancelIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10" />
-    <line x1="15" y1="9" x2="9" y2="15" />
-    <line x1="9" y1="9" x2="15" y2="15" />
-  </svg>
-);
-
 function statusColors(status) {
   if (status === 'Delivered' || status === 'Paid') return { bg: '#dcfce7', color: '#166534' };
   if (status === 'Cancelled' || status === 'Failed') return { bg: '#fee2e2', color: '#b91c1c' };
-  if (status === 'Shipped') return { bg: '#dbeafe', color: '#1d4ed8' };
-  if (status === 'Out for delivery') return { bg: '#ffedd5', color: '#c2410c' };
-  if (status === 'Return Requested') return { bg: '#fef3c7', color: '#92400e' };
-  if (status === 'Refunded') return { bg: '#f3e8ff', color: '#7e22ce' };
+  if (status === 'Shipped' || status === 'Out for delivery') return { bg: '#dbeafe', color: '#1d4ed8' };
   return { bg: '#f1f5f9', color: '#334155' };
-}
-
-function StatusSign({ status }) {
-  if (status === 'Out for delivery') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="5.5" cy="17.5" r="2.5" />
-        <circle cx="18.5" cy="17.5" r="2.5" />
-        <path d="M8 17.5h8M14 6h4l3 5v6.5h-1" />
-        <path d="M2 12h6l2-5h4" />
-      </svg>
-    );
-  }
-  if (status === 'Shipped') {
-    return <TruckIcon />;
-  }
-  if (status === 'Delivered') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-        <polyline points="22 4 12 14.01 9 11.01" />
-      </svg>
-    );
-  }
-  if (status === 'Cancelled') {
-    return <CancelIcon />;
-  }
-  if (status === 'Return Requested' || status === 'Refunded') {
-    return <RefundIcon />;
-  }
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
-
-function StatusBadge({ status }) {
-  const c = statusColors(status);
-  return (
-    <span
-      className="badge"
-      style={{
-        background: c.bg,
-        color: c.color,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '5px',
-        padding: '4px 9px',
-        fontWeight: 700,
-      }}
-    >
-      <StatusSign status={status} />
-      <span>{status}</span>
-    </span>
-  );
 }
 
 export default function OrdersPage() {
@@ -270,7 +194,7 @@ export default function OrdersPage() {
         <div>
           <h2 style={{ marginBottom: '4px' }}>Order Management</h2>
           <p className="subtitle" style={{ marginBottom: 0 }}>
-            {orders.length} orders in store. Tap any order to inspect items, shipping, Shiprocket &amp; refunds.
+            {orders.length} orders in store. Status syncs automatically with Shiprocket tracking.
           </p>
         </div>
         {!selectedOrder && (
@@ -333,7 +257,6 @@ export default function OrdersPage() {
                         </button>
                       )}
                     {selectedOrder.status !== 'Cancelled' &&
-                      selectedOrder.status !== 'Refunded' &&
                       !selectedOrder.shiprocket?.awbCode && (
                         <button
                           type="button"
@@ -343,31 +266,6 @@ export default function OrdersPage() {
                         >
                           <TruckIcon />
                           <span>Ship via Shiprocket</span>
-                        </button>
-                      )}
-                    {(selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Return Requested') &&
-                      (selectedOrder.paymentStatus === 'Paid' || selectedOrder.paymentStatus === 'Refund Pending') && (
-                        <button type="button" className="mha-menu-item" role="menuitem" onClick={() => processRefund(selectedOrder)}>
-                          <RefundIcon />
-                          <span>Process Refund</span>
-                        </button>
-                      )}
-                    {selectedOrder.status !== 'Cancelled' &&
-                      selectedOrder.status !== 'Delivered' &&
-                      selectedOrder.status !== 'Refunded' && (
-                        <button
-                          type="button"
-                          className="mha-menu-item danger"
-                          role="menuitem"
-                          onClick={() => {
-                            setHeroMenuOpen(false);
-                            if (confirm(`Cancel Order #${selectedOrder.orderNumber}?`)) {
-                              updateStatus(selectedOrder.id, 'Cancelled');
-                            }
-                          }}
-                        >
-                          <CancelIcon />
-                          <span>Cancel Order</span>
                         </button>
                       )}
                   </div>
@@ -490,7 +388,6 @@ export default function OrdersPage() {
               <div className="mha-card">
                 <div className="mha-card-head">
                   <h3>Order Status</h3>
-                  <StatusBadge status={draftStatus || selectedOrder.status} />
                 </div>
                 <label>
                   Fulfillment Status
@@ -526,16 +423,9 @@ export default function OrdersPage() {
                 </div>
                 <div className="mha-side-links">
                   {selectedOrder.paymentStatus === 'Pending' &&
-                    selectedOrder.status !== 'Cancelled' &&
-                    selectedOrder.status !== 'Refunded' && (
+                    selectedOrder.status !== 'Cancelled' && (
                       <button type="button" className="btn sm teal" onClick={() => markPaid(selectedOrder)}>
                         Mark as Paid
-                      </button>
-                    )}
-                  {(selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Return Requested') &&
-                    (selectedOrder.paymentStatus === 'Paid' || selectedOrder.paymentStatus === 'Refund Pending') && (
-                      <button type="button" className="btn sm" onClick={() => processRefund(selectedOrder)}>
-                        Process Refund
                       </button>
                     )}
                 </div>
@@ -563,12 +453,8 @@ export default function OrdersPage() {
             </thead>
             <tbody>
               {filteredOrders.length ? filteredOrders.map((o, idx) => {
-                const canRefund =
-                  (o.status === 'Cancelled' || o.status === 'Return Requested') &&
-                  (o.paymentStatus === 'Paid' || o.paymentStatus === 'Refund Pending');
-                const canMarkPaid = o.paymentStatus === 'Pending' && o.status !== 'Cancelled' && o.status !== 'Refunded';
-                const canShiprocket = o.status !== 'Cancelled' && o.status !== 'Refunded' && !o.shiprocket?.awbCode;
-                const canCancel = o.status !== 'Cancelled' && o.status !== 'Delivered' && o.status !== 'Refunded';
+                const canMarkPaid = o.paymentStatus === 'Pending' && o.status !== 'Cancelled';
+                const canShiprocket = o.status !== 'Cancelled' && !o.shiprocket?.awbCode;
                 const isMenuOpen = openMenuId === o.id;
                 const openUp = idx >= filteredOrders.length - 2 && filteredOrders.length > 3;
                 const payStyle = statusColors(o.paymentStatus);
@@ -594,18 +480,15 @@ export default function OrdersPage() {
                       </span>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '5px' }}>
-                        <StatusBadge status={o.status} />
-                        <select
-                          value={o.status}
-                          onChange={(e) => updateStatus(o.id, e.target.value)}
-                          style={{ padding: '5px 8px', fontSize: '12.5px', minWidth: '140px' }}
-                        >
-                          {ORDER_STATUSES.map((s) => (
-                            <option key={s} value={s}>{s}</option>
-                          ))}
-                        </select>
-                      </div>
+                      <select
+                        value={o.status}
+                        onChange={(e) => updateStatus(o.id, e.target.value)}
+                        style={{ padding: '6px 10px', fontSize: '13px', minWidth: '140px' }}
+                      >
+                        {ORDER_STATUSES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
                     </td>
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       <div className="mha-row-actions">
@@ -688,26 +571,6 @@ export default function OrdersPage() {
                                 <TruckIcon />
                                 <span>Track Shipment</span>
                               </a>
-                            )}
-                            {canRefund && (
-                              <button type="button" className="mha-menu-item" role="menuitem" onClick={() => processRefund(o)}>
-                                <RefundIcon />
-                                <span>Process Refund</span>
-                              </button>
-                            )}
-                            {canCancel && (
-                              <button
-                                type="button"
-                                className="mha-menu-item danger"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  if (confirm(`Cancel Order #${o.orderNumber}?`)) updateStatus(o.id, 'Cancelled');
-                                }}
-                              >
-                                <CancelIcon />
-                                <span>Cancel order</span>
-                              </button>
                             )}
                           </div>
                         )}
