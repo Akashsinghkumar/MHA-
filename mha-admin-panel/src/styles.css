@@ -1039,11 +1039,11 @@ td {
   }
 }
 
-/* Wix-style Product Studio Editor */
-.wix-prod-shell {
+/* MHA Studio Product Studio Editor */
+.mha-prod-shell {
   margin-top: 8px;
 }
-.wix-prod-hero {
+.mha-prod-hero {
   position: relative;
   border-radius: 14px;
   padding: 22px 24px 58px;
@@ -1057,7 +1057,7 @@ td {
   gap: 14px;
   flex-wrap: wrap;
 }
-.wix-prod-hero-bg-wrap {
+.mha-prod-hero-bg-wrap {
   position: absolute;
   inset: 0;
   border-radius: 14px;
@@ -1065,25 +1065,25 @@ td {
   pointer-events: none;
   z-index: 0;
 }
-.wix-prod-hero-bg-img {
+.mha-prod-hero-bg-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
   display: block;
-  filter: blur(14px) saturate(1.15);
+  filter: blur(30px) saturate(1.15);
   transform: scale(1.15);
 }
-.wix-prod-hero-scrim {
+.mha-prod-hero-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.38) 100%);
 }
-.wix-prod-hero-left {
+.mha-prod-hero-left {
   position: relative;
   z-index: 1;
 }
-.wix-prod-crumb {
+.mha-prod-crumb {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1091,7 +1091,7 @@ td {
   color: rgba(255, 255, 255, 0.92);
   margin-bottom: 6px;
 }
-.wix-prod-crumb button {
+.mha-prod-crumb button {
   background: none;
   border: 0;
   padding: 0;
@@ -1099,24 +1099,24 @@ td {
   font-weight: 600;
   cursor: pointer;
 }
-.wix-prod-crumb button:hover {
+.mha-prod-crumb button:hover {
   text-decoration: underline;
 }
-.wix-prod-hero-title {
+.mha-prod-hero-title {
   margin: 0;
   font-size: clamp(20px, 2.6vw, 26px);
   font-weight: 800;
   color: #ffffff !important;
   text-shadow: 0 1px 8px rgba(15, 23, 42, 0.25);
 }
-.wix-prod-hero-actions {
+.mha-prod-hero-actions {
   position: relative;
   z-index: 3;
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.wix-hero-dots-btn {
+.mha-hero-dots-btn {
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -1130,11 +1130,11 @@ td {
   padding: 0;
   transition: background-color 0.16s ease, transform 0.16s ease;
 }
-.wix-hero-dots-btn:hover {
+.mha-hero-dots-btn:hover {
   background: rgba(255, 255, 255, 0.26);
   transform: translateY(-1px);
 }
-.wix-pill-cancel {
+.mha-pill-cancel {
   border: 1px solid rgba(255, 255, 255, 0.75);
   background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
@@ -1144,10 +1144,10 @@ td {
   font-weight: 700;
   cursor: pointer;
 }
-.wix-pill-cancel:hover {
+.mha-pill-cancel:hover {
   background: rgba(255, 255, 255, 0.26);
 }
-.wix-pill-save {
+.mha-pill-save {
   border: 0;
   background: #ffffff;
   color: #1c2433;
@@ -1158,11 +1158,11 @@ td {
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
 }
-.wix-pill-save:disabled {
+.mha-pill-save:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }
-.wix-prod-grid {
+.mha-prod-grid {
   position: relative;
   z-index: 2;
   display: grid;
@@ -1171,39 +1171,39 @@ td {
   padding: 0 12px;
   align-items: start;
 }
-.wix-prod-main,
-.wix-prod-side {
+.mha-prod-main,
+.mha-prod-side {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.wix-card {
+.mha-card {
   background: var(--sf);
   border: 1px solid var(--ln);
   border-radius: 14px;
   padding: 18px 20px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
-.wix-card-head {
+.mha-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 14px;
 }
-.wix-card-head h3 {
+.mha-card-head h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 800;
   color: var(--ink);
 }
-.wix-media-row {
+.mha-media-row {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   flex-wrap: wrap;
 }
-.wix-media-main {
+.mha-media-main {
   width: 170px;
   height: 170px;
   border-radius: 12px;
@@ -1214,13 +1214,13 @@ td {
   place-items: center;
   flex-shrink: 0;
 }
-.wix-media-main img {
+.mha-media-main img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-.wix-media-thumb {
+.mha-media-thumb {
   width: 96px;
   height: 96px;
   border-radius: 10px;
@@ -1230,13 +1230,13 @@ td {
   display: grid;
   place-items: center;
 }
-.wix-media-thumb img {
+.mha-media-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-.wix-media-add {
+.mha-media-add {
   width: 112px;
   height: 112px;
   border-radius: 12px;
@@ -1254,16 +1254,16 @@ td {
   text-align: center;
   padding: 8px;
 }
-.wix-media-add:hover {
+.mha-media-add:hover {
   border-color: var(--brand);
   background: rgba(176, 18, 111, 0.1);
 }
-.wix-check-list {
+.mha-check-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.wix-check-item {
+.mha-check-item {
   display: flex !important;
   align-items: center;
   gap: 10px;
@@ -1273,7 +1273,7 @@ td {
   color: var(--ink);
   cursor: pointer;
 }
-.wix-check-item input {
+.mha-check-item input {
   width: 17px !important;
   height: 17px !important;
   min-width: 17px;
@@ -1282,7 +1282,7 @@ td {
   accent-color: var(--brand);
   flex-shrink: 0;
 }
-.wix-cat-create-btn {
+.mha-cat-create-btn {
   margin-top: 12px;
   background: none;
   border: 0;
@@ -1296,17 +1296,17 @@ td {
   gap: 6px;
 }
 @media (max-width: 900px) {
-  .wix-prod-grid {
+  .mha-prod-grid {
     grid-template-columns: 1fr;
     padding: 0 4px;
   }
-  .wix-prod-hero {
+  .mha-prod-hero {
     padding-bottom: 46px;
   }
 }
 
-/* Wix-style Product List Table & 3-dot Dropdown */
-.wix-list-wrap {
+/* MHA Studio Product List Table & 3-dot Dropdown */
+.mha-list-wrap {
   background: var(--sf);
   border: 1px solid var(--ln);
   border-radius: 14px;
@@ -1314,15 +1314,15 @@ td {
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
 }
 @media (min-width: 961px) {
-  .wix-list-wrap {
+  .mha-list-wrap {
     overflow: visible;
   }
 }
-.wix-list-table {
+.mha-list-table {
   width: 100%;
   border-collapse: collapse;
 }
-.wix-list-table thead th {
+.mha-list-table thead th {
   background: var(--brand2);
   color: #ffffff;
   font-size: 12.5px;
@@ -1331,22 +1331,22 @@ td {
   text-align: left;
   white-space: nowrap;
 }
-.wix-list-table thead th:first-child {
+.mha-list-table thead th:first-child {
   border-top-left-radius: 13px;
 }
-.wix-list-table thead th:last-child {
+.mha-list-table thead th:last-child {
   border-top-right-radius: 13px;
 }
-.wix-list-table tbody td {
+.mha-list-table tbody td {
   padding: 12px 14px;
   border-top: 1px solid var(--ln);
   vertical-align: middle;
   font-size: 13.5px;
 }
-.wix-list-table tbody tr:hover td {
+.mha-list-table tbody tr:hover td {
   background: rgba(176, 18, 111, 0.035);
 }
-.wix-row-check {
+.mha-row-check {
   width: 17px !important;
   height: 17px !important;
   min-width: 17px;
@@ -1355,14 +1355,14 @@ td {
   accent-color: var(--brand);
   cursor: pointer;
 }
-.wix-row-actions {
+.mha-row-actions {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   position: relative;
 }
-.wix-icon-action {
+.mha-icon-action {
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -1376,13 +1376,13 @@ td {
   padding: 0;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.wix-icon-action:hover,
-.wix-icon-action.open {
+.mha-icon-action:hover,
+.mha-icon-action.open {
   background: var(--sf2);
   color: var(--brand);
   border-color: var(--ln);
 }
-.wix-menu-pop {
+.mha-menu-pop {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
@@ -1397,11 +1397,11 @@ td {
   flex-direction: column;
   gap: 2px;
 }
-.wix-menu-pop.up {
+.mha-menu-pop.up {
   top: auto;
   bottom: calc(100% + 6px);
 }
-.wix-menu-item {
+.mha-menu-item {
   width: 100%;
   border: 0;
   background: transparent;
@@ -1416,21 +1416,21 @@ td {
   text-align: left;
   cursor: pointer;
 }
-.wix-menu-item:hover {
+.mha-menu-item:hover {
   background: var(--sf2);
   color: var(--brand);
 }
-.wix-menu-item.danger {
+.mha-menu-item.danger {
   color: #dc2626;
 }
-.wix-menu-item.danger:hover {
+.mha-menu-item.danger:hover {
   background: rgba(220, 38, 38, 0.08);
   color: #b91c1c;
 }
-.wix-list-table tbody tr.wix-row-clickable {
+.mha-list-table tbody tr.mha-row-clickable {
   cursor: pointer;
 }
-.wix-section-sub {
+.mha-section-sub {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.9px;
@@ -1438,7 +1438,7 @@ td {
   color: var(--mut);
   margin: 0 0 10px;
 }
-.wix-rte-bar {
+.mha-rte-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -1448,7 +1448,7 @@ td {
   border-radius: 8px 8px 0 0;
   background: var(--bg);
 }
-.wix-rte-bar span {
+.mha-rte-bar span {
   font-size: 12px;
   font-weight: 700;
   color: var(--mut);
@@ -1456,41 +1456,41 @@ td {
   border-radius: 5px;
   user-select: none;
 }
-.wix-rte-textarea {
+.mha-rte-textarea {
   border-top-left-radius: 0 !important;
   border-top-right-radius: 0 !important;
   margin-top: 0 !important;
 }
-.wix-metric-3 {
+.mha-metric-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
-.wix-metric-box {
+.mha-metric-box {
   background: var(--bg);
   border: 1px solid var(--ln);
   border-radius: 10px;
   padding: 10px 12px;
 }
-.wix-metric-box span {
+.mha-metric-box span {
   display: block;
   font-size: 11.5px;
   color: var(--mut);
   font-weight: 600;
 }
-.wix-metric-box strong {
+.mha-metric-box strong {
   display: block;
   font-size: 15px;
   color: var(--ink);
   margin-top: 2px;
 }
-.wix-side-links {
+.mha-side-links {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.wix-side-link {
+.mha-side-link {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1504,25 +1504,25 @@ td {
   text-align: left;
   border-radius: 8px;
 }
-.wix-side-link:hover {
+.mha-side-link:hover {
   background: var(--sf2);
   color: var(--brand);
 }
-.wix-perf-grid {
+.mha-perf-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.wix-perf-grid div span {
+.mha-perf-grid div span {
   display: block;
   font-size: 11.5px;
   color: var(--mut);
 }
-.wix-perf-grid div strong {
+.mha-perf-grid div strong {
   font-size: 18px;
   color: var(--ink);
 }
-.wix-bottom-bar {
+.mha-bottom-bar {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -1530,13 +1530,13 @@ td {
   padding: 14px 12px 4px;
 }
 @media (max-width: 640px) {
-  .wix-metric-3 {
+  .mha-metric-3 {
     grid-template-columns: 1fr;
   }
 }
 
-/* Wix-style Product Management Smooth Animations */
-@keyframes wixEditorSlideIn {
+/* MHA Studio Product Management Smooth Animations */
+@keyframes mhaEditorSlideIn {
   from {
     opacity: 0;
     transform: translateY(14px) scale(0.992);
@@ -1546,7 +1546,7 @@ td {
     transform: translateY(0) scale(1);
   }
 }
-@keyframes wixCardFadeUp {
+@keyframes mhaCardFadeUp {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -1556,7 +1556,7 @@ td {
     transform: translateY(0);
   }
 }
-@keyframes wixMenuPopIn {
+@keyframes mhaMenuPopIn {
   from {
     opacity: 0;
     transform: translateY(-6px) scale(0.96);
@@ -1566,7 +1566,7 @@ td {
     transform: translateY(0) scale(1);
   }
 }
-@keyframes wixMenuPopUpIn {
+@keyframes mhaMenuPopUpIn {
   from {
     opacity: 0;
     transform: translateY(6px) scale(0.96);
@@ -1576,77 +1576,77 @@ td {
     transform: translateY(0) scale(1);
   }
 }
-.wix-prod-shell {
-  animation: wixEditorSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+.mha-prod-shell {
+  animation: mhaEditorSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wix-card {
-  animation: wixCardFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+.mha-card {
+  animation: mhaCardFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
-.wix-prod-main .wix-card:nth-child(2),
-.wix-prod-side .wix-card:nth-child(2) {
+.mha-prod-main .mha-card:nth-child(2),
+.mha-prod-side .mha-card:nth-child(2) {
   animation-delay: 0.04s;
 }
-.wix-prod-main .wix-card:nth-child(3),
-.wix-prod-side .wix-card:nth-child(3) {
+.mha-prod-main .mha-card:nth-child(3),
+.mha-prod-side .mha-card:nth-child(3) {
   animation-delay: 0.08s;
 }
-.wix-prod-main .wix-card:nth-child(4),
-.wix-prod-side .wix-card:nth-child(4) {
+.mha-prod-main .mha-card:nth-child(4),
+.mha-prod-side .mha-card:nth-child(4) {
   animation-delay: 0.12s;
 }
-.wix-pill-save,
-.wix-pill-cancel,
-.wix-media-add,
-.wix-side-link {
+.mha-pill-save,
+.mha-pill-cancel,
+.mha-media-add,
+.mha-side-link {
   transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
-.wix-pill-save:hover:not(:disabled),
-.wix-pill-cancel:hover {
+.mha-pill-save:hover:not(:disabled),
+.mha-pill-cancel:hover {
   transform: translateY(-1px);
 }
-.wix-pill-save:active:not(:disabled),
-.wix-pill-cancel:active,
-.wix-media-add:active {
+.mha-pill-save:active:not(:disabled),
+.mha-pill-cancel:active,
+.mha-media-add:active {
   transform: scale(0.97);
 }
-.wix-list-wrap {
-  animation: wixCardFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+.mha-list-wrap {
+  animation: mhaCardFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wix-list-table tbody tr {
+.mha-list-table tbody tr {
   transition: background-color 0.15s ease;
 }
-.wix-menu-pop {
+.mha-menu-pop {
   transform-origin: top right;
-  animation: wixMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mhaMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wix-menu-pop.up {
+.mha-menu-pop.up {
   transform-origin: bottom right;
-  animation: wixMenuPopUpIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mhaMenuPopUpIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wix-menu-item {
+.mha-menu-item {
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-.wix-menu-item:active {
+.mha-menu-item:active {
   transform: scale(0.98);
 }
 @media (prefers-reduced-motion: reduce) {
-  .wix-prod-shell,
-  .wix-card,
-  .wix-list-wrap,
-  .wix-menu-pop,
-  .wix-menu-pop.up {
+  .mha-prod-shell,
+  .mha-card,
+  .mha-list-wrap,
+  .mha-menu-pop,
+  .mha-menu-pop.up {
     animation: none !important;
     transition: none !important;
   }
 }
 
-/* Wix-style IMAGES / VIDEOS Popover under + Media Tile */
-.wix-media-add-wrap {
+/* MHA Studio IMAGES / VIDEOS Popover under + Media Tile */
+.mha-media-add-wrap {
   position: relative;
   display: inline-block;
 }
-.wix-media-popover {
+.mha-media-popover {
   position: absolute;
   top: calc(100% + 10px);
   left: 50%;
@@ -1660,9 +1660,9 @@ td {
   align-items: stretch;
   gap: 12px;
   z-index: 45;
-  animation: wixMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mhaMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wix-media-popover::before {
+.mha-media-popover::before {
   content: "";
   position: absolute;
   top: -6px;
@@ -1674,7 +1674,7 @@ td {
   border-top: 1px solid var(--ln);
   transform: translateX(-50%) rotate(45deg);
 }
-.wix-media-choice {
+.mha-media-choice {
   width: 110px;
   height: 102px;
   border-radius: 10px;
@@ -1692,23 +1692,23 @@ td {
   letter-spacing: 0.9px;
   transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
-.wix-media-choice:hover {
+.mha-media-choice:hover {
   background: rgba(176, 18, 111, 0.12);
   border-color: var(--brand);
   color: var(--brand);
   transform: translateY(-2px);
 }
-.wix-media-choice svg {
+.mha-media-choice svg {
   color: var(--brand);
 }
-.wix-media-thumb {
+.mha-media-thumb {
   position: relative;
   cursor: pointer;
 }
-.wix-media-thumb.active {
+.mha-media-thumb.active {
   border: 2px solid var(--brand);
 }
-.wix-media-remove {
+.mha-media-remove {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -1725,23 +1725,23 @@ td {
   cursor: pointer;
 }
 @media (max-width: 640px) {
-  .wix-prod-hero {
+  .mha-prod-hero {
     padding: 16px 16px 48px;
   }
-  .wix-prod-hero-actions {
+  .mha-prod-hero-actions {
     width: 100%;
     justify-content: flex-end;
   }
-  .wix-media-main {
+  .mha-media-main {
     width: 100%;
     max-width: 240px;
     height: 200px;
   }
-  .wix-media-popover {
+  .mha-media-popover {
     left: 0;
     transform: none;
   }
-  .wix-media-popover::before {
+  .mha-media-popover::before {
     left: 48px;
     transform: rotate(45deg);
   }

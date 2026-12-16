@@ -495,34 +495,34 @@ export default function ProductsPage() {
       {err && <div className="err" style={{ marginBottom: '14px' }}>{err}</div>}
 
       {editorOpen && (
-        <form onSubmit={handleSave} className="wix-prod-shell" style={{ marginBottom: '22px' }}>
-          <div className="wix-prod-hero">
-            <div className="wix-prod-hero-bg-wrap">
+        <form onSubmit={handleSave} className="mha-prod-shell" style={{ marginBottom: '22px' }}>
+          <div className="mha-prod-hero">
+            <div className="mha-prod-hero-bg-wrap">
               {(previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)) && (
                 <img
-                  className="wix-prod-hero-bg-img"
+                  className="mha-prod-hero-bg-img"
                   src={previewUrl && !previewIsVideo ? previewUrl : resolveImg(form.existingImageUrl)}
                   alt=""
                 />
               )}
-              <div className="wix-prod-hero-scrim" />
+              <div className="mha-prod-hero-scrim" />
             </div>
-            <div className="wix-prod-hero-left">
-              <div className="wix-prod-crumb">
+            <div className="mha-prod-hero-left">
+              <div className="mha-prod-crumb">
                 <button type="button" onClick={closeEditor}>Products</button>
                 <span>›</span>
                 <span>{form.name.trim() || (editing ? `Product #${editing.id}` : 'Untitled Product')}</span>
               </div>
-              <h2 className="wix-prod-hero-title">
+              <h2 className="mha-prod-hero-title">
                 {form.name.trim() || (editing ? `Edit Product #${editing.id}` : 'Add New Product')}
               </h2>
             </div>
-            <div className="wix-prod-hero-actions" ref={heroMenuRef}>
+            <div className="mha-prod-hero-actions" ref={heroMenuRef}>
               {editing && (
                 <div style={{ position: 'relative' }}>
                   <button
                     type="button"
-                    className="wix-hero-dots-btn"
+                    className="mha-hero-dots-btn"
                     title="Product actions"
                     aria-label="Product actions"
                     onClick={() => setHeroMenuOpen((prev) => !prev)}
@@ -530,10 +530,10 @@ export default function ProductsPage() {
                     <DotsIcon />
                   </button>
                   {heroMenuOpen && (
-                    <div className="wix-menu-pop" role="menu">
+                    <div className="mha-menu-pop" role="menu">
                       <button
                         type="button"
-                        className="wix-menu-item"
+                        className="mha-menu-item"
                         role="menuitem"
                         onClick={() => {
                           setHeroMenuOpen(false);
@@ -545,7 +545,7 @@ export default function ProductsPage() {
                       </button>
                       <button
                         type="button"
-                        className="wix-menu-item danger"
+                        className="mha-menu-item danger"
                         role="menuitem"
                         onClick={() => {
                           setHeroMenuOpen(false);
@@ -560,24 +560,24 @@ export default function ProductsPage() {
                   )}
                 </div>
               )}
-              <button type="button" className="wix-pill-cancel" onClick={closeEditor}>
+              <button type="button" className="mha-pill-cancel" onClick={closeEditor}>
                 Cancel
               </button>
-              <button type="submit" className="wix-pill-save" disabled={saving}>
+              <button type="submit" className="mha-pill-save" disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </div>
 
-          <div className="wix-prod-grid">
-            <div className="wix-prod-main">
-              <div className="wix-card">
-                <div className="wix-card-head">
+          <div className="mha-prod-grid">
+            <div className="mha-prod-main">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Images and videos</h3>
                   <small style={{ color: 'var(--mut)' }}>Images (800×800) · Videos (MP4/WebM up to 25MB)</small>
                 </div>
-                <div className="wix-media-row">
-                  <div className="wix-media-main">
+                <div className="mha-media-row">
+                  <div className="mha-media-main">
                     {previewUrl ? (
                       previewIsVideo ? (
                         <video
@@ -598,7 +598,7 @@ export default function ProductsPage() {
 
                   {(imageFile || form.existingImageUrl) && (
                     <div
-                      className={`wix-media-thumb ${previewUrl === (imageFile ? previewUrl : resolveImg(form.existingImageUrl)) && !previewIsVideo ? 'active' : ''}`}
+                      className={`mha-media-thumb ${previewUrl === (imageFile ? previewUrl : resolveImg(form.existingImageUrl)) && !previewIsVideo ? 'active' : ''}`}
                       onClick={() => {
                         setPreviewUrl(imageFile ? URL.createObjectURL(imageFile) : resolveImg(form.existingImageUrl));
                         setPreviewIsVideo(false);
@@ -614,7 +614,7 @@ export default function ProductsPage() {
                     return (
                       <div
                         key={`${rawUrl}-${i}`}
-                        className={`wix-media-thumb ${previewUrl === resolved ? 'active' : ''}`}
+                        className={`mha-media-thumb ${previewUrl === resolved ? 'active' : ''}`}
                         onClick={() => {
                           setPreviewUrl(resolved);
                           setPreviewIsVideo(vid);
@@ -629,7 +629,7 @@ export default function ProductsPage() {
                         )}
                         <button
                           type="button"
-                          className="wix-media-remove"
+                          className="mha-media-remove"
                           title="Remove"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -647,7 +647,7 @@ export default function ProductsPage() {
                     return (
                       <div
                         key={`extra-${f.name}-${i}`}
-                        className="wix-media-thumb"
+                        className="mha-media-thumb"
                         onClick={() => {
                           setPreviewUrl(objUrl);
                           setPreviewIsVideo(false);
@@ -656,7 +656,7 @@ export default function ProductsPage() {
                         <img src={objUrl} alt={f.name} />
                         <button
                           type="button"
-                          className="wix-media-remove"
+                          className="mha-media-remove"
                           title="Remove"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -671,7 +671,7 @@ export default function ProductsPage() {
 
                   {videoPreviewUrl && (
                     <div
-                      className={`wix-media-thumb ${previewUrl === videoPreviewUrl ? 'active' : ''}`}
+                      className={`mha-media-thumb ${previewUrl === videoPreviewUrl ? 'active' : ''}`}
                       onClick={() => {
                         setPreviewUrl(videoPreviewUrl);
                         setPreviewIsVideo(true);
@@ -682,7 +682,7 @@ export default function ProductsPage() {
                       </div>
                       <button
                         type="button"
-                        className="wix-media-remove"
+                        className="mha-media-remove"
                         title="Remove video"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -697,10 +697,10 @@ export default function ProductsPage() {
                     </div>
                   )}
 
-                  <div className="wix-media-add-wrap" ref={mediaMenuRef}>
+                  <div className="mha-media-add-wrap" ref={mediaMenuRef}>
                     <button
                       type="button"
-                      className="wix-media-add"
+                      className="mha-media-add"
                       onClick={() => setMediaMenuOpen((prev) => !prev)}
                       title="Add image or video"
                     >
@@ -725,10 +725,10 @@ export default function ProductsPage() {
                     />
 
                     {mediaMenuOpen && (
-                      <div className="wix-media-popover">
+                      <div className="mha-media-popover">
                         <button
                           type="button"
-                          className="wix-media-choice"
+                          className="mha-media-choice"
                           onClick={() => imageInputRef.current?.click()}
                         >
                           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -740,7 +740,7 @@ export default function ProductsPage() {
                         </button>
                         <button
                           type="button"
-                          className="wix-media-choice"
+                          className="mha-media-choice"
                           onClick={() => videoInputRef.current?.click()}
                         >
                           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -769,11 +769,11 @@ export default function ProductsPage() {
                 </label>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Product info</h3>
                 </div>
-                <p className="wix-section-sub">BASIC INFO</p>
+                <p className="mha-section-sub">BASIC INFO</p>
                 <div className="form-grid">
                   <label>
                     Name
@@ -812,7 +812,7 @@ export default function ProductsPage() {
                 </div>
                 <label style={{ marginTop: '12px' }}>
                   Description
-                  <div className="wix-rte-bar" aria-hidden="true">
+                  <div className="mha-rte-bar" aria-hidden="true">
                     <span><b>B</b></span>
                     <span><i>I</i></span>
                     <span><u>U</u></span>
@@ -822,7 +822,7 @@ export default function ProductsPage() {
                   </div>
                   <textarea
                     rows="4"
-                    className="wix-rte-textarea"
+                    className="mha-rte-textarea"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Write clear product details, dimensions, warranty & highlights…"
@@ -830,7 +830,7 @@ export default function ProductsPage() {
                 </label>
 
                 <hr style={{ border: 0, borderTop: '1px solid var(--ln)', margin: '16px 0 12px' }} />
-                <p className="wix-section-sub">ADDITIONAL INFO SECTIONS</p>
+                <p className="mha-section-sub">ADDITIONAL INFO SECTIONS</p>
                 <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: 'var(--mut)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
                     <b style={{ color: 'var(--ink)' }}>Product Info</b>
@@ -847,8 +847,8 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Pricing</h3>
                   {discountPct > 0 && (
                     <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
@@ -878,24 +878,24 @@ export default function ProductsPage() {
                     />
                   </label>
                 </div>
-                <div className="wix-metric-3">
-                  <div className="wix-metric-box">
+                <div className="mha-metric-3">
+                  <div className="mha-metric-box">
                     <span>Compare Price (MRP)</span>
                     <strong>{inr(actualNum)}</strong>
                   </div>
-                  <div className="wix-metric-box">
+                  <div className="mha-metric-box">
                     <span>Customer Savings</span>
                     <strong>{inr(savingsAmt)}</strong>
                   </div>
-                  <div className="wix-metric-box">
+                  <div className="mha-metric-box">
                     <span>Discount</span>
                     <strong>{discountPct}%</strong>
                   </div>
                 </div>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Inventory and shipping</h3>
                 </div>
                 <div className="form-grid">
@@ -941,13 +941,13 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            <div className="wix-prod-side">
-              <div className="wix-card">
-                <div className="wix-card-head">
+            <div className="mha-prod-side">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Visibility</h3>
                 </div>
-                <div className="wix-check-list">
-                  <label className="wix-check-item">
+                <div className="mha-check-list">
+                  <label className="mha-check-item">
                     <input
                       type="checkbox"
                       checked={form.showInStore}
@@ -957,7 +957,7 @@ export default function ProductsPage() {
                   </label>
                   <hr style={{ border: 0, borderTop: '1px solid var(--ln)', margin: '4px 0' }} />
                   {HOME_TAGS.map((tag) => (
-                    <label key={tag} className="wix-check-item">
+                    <label key={tag} className="mha-check-item">
                       <input
                         type="checkbox"
                         checked={selectedTags.includes(tag)}
@@ -969,16 +969,16 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Categories</h3>
                 </div>
-                <div className="wix-check-list">
+                <div className="mha-check-list">
                   {categories.map((c) => (
-                    <label key={c.id} className="wix-check-item">
+                    <label key={c.id} className="mha-check-item">
                       <input
                         type="radio"
-                        name="wixCategoryRadio"
+                        name="mhaCategoryRadio"
                         checked={String(form.categoryId) === String(c.id)}
                         onChange={() => setForm({ ...form, categoryId: String(c.id) })}
                       />
@@ -990,7 +990,7 @@ export default function ProductsPage() {
                 {!showNewCat ? (
                   <button
                     type="button"
-                    className="wix-cat-create-btn"
+                    className="mha-cat-create-btn"
                     onClick={() => setShowNewCat(true)}
                   >
                     + Create Category
@@ -1022,17 +1022,17 @@ export default function ProductsPage() {
                 )}
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Marketing &amp; SEO</h3>
                 </div>
-                <div className="wix-side-links">
-                  <button type="button" className="wix-side-link" onClick={() => navigate('/offers')}>
+                <div className="mha-side-links">
+                  <button type="button" className="mha-side-link" onClick={() => navigate('/offers')}>
                     <MegaphoneIcon />
                     <span>Create Coupon / Offer</span>
                   </button>
                   {editing && (
-                    <button type="button" className="wix-side-link" onClick={() => openPromote(editing)}>
+                    <button type="button" className="mha-side-link" onClick={() => openPromote(editing)}>
                       <EditIcon />
                       <span>Promote this product</span>
                     </button>
@@ -1040,8 +1040,8 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Advanced</h3>
                 </div>
                 <label>
@@ -1058,11 +1058,11 @@ export default function ProductsPage() {
                 </label>
               </div>
 
-              <div className="wix-card">
-                <div className="wix-card-head">
+              <div className="mha-card">
+                <div className="mha-card-head">
                   <h3>Product summary</h3>
                 </div>
-                <div className="wix-perf-grid">
+                <div className="mha-perf-grid">
                   <div>
                     <span>Selling Price</span>
                     <strong>{inr(offerNum)}</strong>
@@ -1076,7 +1076,7 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          <div className="wix-bottom-bar">
+          <div className="mha-bottom-bar">
             <button type="button" className="btn ghost" onClick={closeEditor}>
               Cancel
             </button>
@@ -1119,7 +1119,7 @@ export default function ProductsPage() {
           </p>
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '12px' }}>
             {HOME_TAGS.map((tag) => (
-              <label key={tag} className="wix-check-item" style={{ width: 'auto' }}>
+              <label key={tag} className="mha-check-item" style={{ width: 'auto' }}>
                 <input
                   type="checkbox"
                   checked={promoteTags.includes(tag)}
@@ -1137,14 +1137,14 @@ export default function ProductsPage() {
         </div>
       )}
 
-      <div className="wix-list-wrap" ref={menuWrapRef}>
-        <table className="wix-list-table">
+      <div className="mha-list-wrap" ref={menuWrapRef}>
+        <table className="mha-list-table">
           <thead>
             <tr>
               <th style={{ width: '40px' }}>
                 <input
                   type="checkbox"
-                  className="wix-row-check"
+                  className="mha-row-check"
                   aria-label="Select all products"
                   checked={filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.includes(p.id))}
                   onChange={(e) => {
@@ -1170,13 +1170,13 @@ export default function ProductsPage() {
               return (
                 <tr
                   key={p.id}
-                  className="wix-row-clickable"
+                  className="mha-row-clickable"
                   onClick={() => startEdit(p)}
                 >
                   <td onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      className="wix-row-check"
+                      className="mha-row-check"
                       aria-label={`Select ${p.name}`}
                       checked={isChecked}
                       onChange={(e) => {
@@ -1215,10 +1215,10 @@ export default function ProductsPage() {
                     </span>
                   </td>
                   <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                    <div className="wix-row-actions">
+                    <div className="mha-row-actions">
                       <button
                         type="button"
-                        className="wix-icon-action"
+                        className="mha-icon-action"
                         title="Promote this product"
                         aria-label="Promote this product"
                         onClick={() => openPromote(p)}
@@ -1227,7 +1227,7 @@ export default function ProductsPage() {
                       </button>
                       <button
                         type="button"
-                        className="wix-icon-action"
+                        className="mha-icon-action"
                         title={p.isActive === false ? 'Show in online store' : 'Visible in online store (click to hide)'}
                         aria-label="Toggle store visibility"
                         onClick={() => toggleStoreVisibility(p)}
@@ -1236,7 +1236,7 @@ export default function ProductsPage() {
                       </button>
                       <button
                         type="button"
-                        className={`wix-icon-action ${isMenuOpen ? 'open' : ''}`}
+                        className={`mha-icon-action ${isMenuOpen ? 'open' : ''}`}
                         title="More actions"
                         aria-label="More actions"
                         onClick={() => setOpenMenuId(isMenuOpen ? null : p.id)}
@@ -1245,20 +1245,20 @@ export default function ProductsPage() {
                       </button>
 
                       {isMenuOpen && (
-                        <div className={`wix-menu-pop ${openUp ? 'up' : ''}`} role="menu">
-                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => openPromote(p)}>
+                        <div className={`mha-menu-pop ${openUp ? 'up' : ''}`} role="menu">
+                          <button type="button" className="mha-menu-item" role="menuitem" onClick={() => openPromote(p)}>
                             <MegaphoneIcon />
                             <span>Promote this product</span>
                           </button>
-                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => startEdit(p)}>
+                          <button type="button" className="mha-menu-item" role="menuitem" onClick={() => startEdit(p)}>
                             <EditIcon />
                             <span>Edit product</span>
                           </button>
-                          <button type="button" className="wix-menu-item" role="menuitem" onClick={() => startDuplicate(p)}>
+                          <button type="button" className="mha-menu-item" role="menuitem" onClick={() => startDuplicate(p)}>
                             <DuplicateIcon />
                             <span>Duplicate</span>
                           </button>
-                          <button type="button" className="wix-menu-item danger" role="menuitem" onClick={() => handleRemove(p.id)}>
+                          <button type="button" className="mha-menu-item danger" role="menuitem" onClick={() => handleRemove(p.id)}>
                             <TrashIcon />
                             <span>Delete</span>
                           </button>
