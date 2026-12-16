@@ -6,6 +6,7 @@ const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [shipBusyId, setShipBusyId] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -52,6 +53,25 @@ export default function OrdersPage() {
     }
   }
 
+  async function shipViaShiprocket(order) {
+    if (!confirm(`Book courier via Shiprocket for Order #${order.orderNumber}?`)) return;
+    setShipBusyId(order.id);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await apiFetch(`/admin/orders/${order.id}/shiprocket`, { method: 'POST' });
+      const sr = res.shiprocket || {};
+      setMsg(
+        `Shiprocket booked for #${order.orderNumber} (${sr.courierName || 'Shiprocket'}${sr.awbCode ? ` · AWB: ${sr.awbCode}` : ''})`
+      );
+      load();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setShipBusyId(null);
+    }
+  }
+
   async function processRefund(order) {
     if (!confirm(`Process full refund of ${inr(order.total)} for Order #${order.orderNumber}?`)) return;
     setMsg('');
@@ -88,6 +108,21 @@ export default function OrdersPage() {
             <div><b>Payment:</b> {selectedOrder.paymentMethod} ({selectedOrder.paymentStatus}) · <b>Status:</b> {selectedOrder.status}</div>
             <div><b>Total:</b> {inr(selectedOrder.total)}</div>
             {selectedOrder.shippingAddress && <div><b>Shipping Address:</b> {selectedOrder.shippingAddress}</div>}
+            {selectedOrder.shiprocket && (
+              <div>
+                <b>Shiprocket:</b> {selectedOrder.shiprocket.courierName}
+                {selectedOrder.shiprocket.awbCode ? ` · AWB: ${selectedOrder.shiprocket.awbCode}` : ''}
+                {selectedOrder.shiprocket.trackingUrl && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <a href={selectedOrder.shiprocket.trackingUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--teal)', fontWeight: 700 }}>
+                      Track Shipment ↗
+                    </a>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           <div className="table-wrap">
             <table>
@@ -117,6 +152,7 @@ export default function OrdersPage() {
                 (o.status === 'Cancelled' || o.status === 'Return Requested') &&
                 (o.paymentStatus === 'Paid' || o.paymentStatus === 'Refund Pending');
               const canMarkPaid = o.paymentStatus === 'Pending' && o.status !== 'Cancelled' && o.status !== 'Refunded';
+              const canShiprocket = o.status !== 'Cancelled' && o.status !== 'Refunded' && !o.shiprocket?.awbCode;
               const canCancel = o.status !== 'Cancelled' && o.status !== 'Delivered' && o.status !== 'Refunded';
               return (
                 <tr key={o.id}>
@@ -139,6 +175,27 @@ export default function OrdersPage() {
                       <button type="button" className="btn sm teal" onClick={() => markPaid(o)}>
                         Mark Paid
                       </button>
+                    )}
+                    {canShiprocket && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={shipBusyId === o.id}
+                        onClick={() => shipViaShiprocket(o)}
+                      >
+                        {shipBusyId === o.id ? 'Booking…' : 'Shiprocket'}
+                      </button>
+                    )}
+                    {o.shiprocket?.trackingUrl && (
+                      <a
+                        href={o.shiprocket.trackingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn sm teal"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Track {o.shiprocket.awbCode ? `(${o.shiprocket.awbCode})` : ''}
+                      </a>
                     )}
                     {canCancel && (
                       <button

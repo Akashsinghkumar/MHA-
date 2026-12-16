@@ -269,3 +269,51 @@ export async function requestReturnOrder(req, res, next) {
     next(err);
   }
 }
+
+export async function shiprocketWebhook(req, res, next) {
+  try {
+    const expectedToken = String(process.env.SHIPROCKET_WEBHOOK_TOKEN || '').trim();
+    if (expectedToken && req.headers['x-api-key'] !== expectedToken) {
+      throw new AppError('Invalid Shiprocket webhook token', 401);
+    }
+
+    const body = req.body || {};
+    const orderNumber = String(body.order_id || body.sr_order_id || '').trim();
+    const rawStatus = String(body.current_status || body.shipment_status || '').toUpperCase();
+    const awbCode = String(body.awb || body.awb_code || '').trim();
+    const courierName = String(body.courier_name || '').trim();
+
+    if (!orderNumber && !awbCode) {
+      return res.json({ ok: true, ignored: true });
+    }
+
+    let mappedStatus = null;
+    if (rawStatus.includes('DELIVERED')) mappedStatus = 'Delivered';
+    else if (rawStatus.includes('OUT FOR DELIVERY')) mappedStatus = 'Out for delivery';
+    else if (rawStatus.includes('PICKED UP') || rawStatus.includes('IN TRANSIT') || rawStatus.includes('SHIPPED')) {
+      mappedStatus = 'Shipped';
+    } else if (rawStatus.includes('CANCEL')) mappedStatus = 'Cancelled';
+
+    const order = await prisma.order.findFirst({
+      where: orderNumber ? { orderNumber } : { statusNote: { contains: awbCode } },
+    });
+
+    if (order && mappedStatus) {
+      const noteParts = [];
+      if (courierName) noteParts.push(`Courier: ${courierName}`);
+      if (awbCode) noteParts.push(`AWB: ${awbCode}`);
+      if (awbCode) noteParts.push(`Track: https://shiprocket.co/tracking/${encodeURIComponent(awbCode)}`);
+      await prisma.order.update({
+        where: { id: order.id },
+        data: {
+          status: mappedStatus,
+          ...(noteParts.length ? { statusNote: noteParts.join(' | ') } : {}),
+        },
+      });
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}

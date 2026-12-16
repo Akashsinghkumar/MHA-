@@ -252,13 +252,30 @@ export default function MemberPortalPage({ section = 'member' }) {
                         <table>
                           <thead><tr><th>Order</th><th>Amount</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
                           <tbody>
-                            {orders.map((o) => (
+                            {orders.map((o) => {
+                              const trackMatch = String(o.statusNote || '').match(/Track:\s*(https?:\/\/[^\s|]+)/i);
+                              const awbMatch = String(o.statusNote || '').match(/AWB:\s*([^|\s]+)/i);
+                              return (
                               <tr key={o.id}>
                                 <td>{o.orderNumber}</td>
                                 <td>{inr(o.total)}</td>
                                 <td>{o.paymentMethod} ({o.paymentStatus})</td>
-                                <td>{o.status}</td>
                                 <td>
+                                  {o.status}
+                                  {awbMatch && <div style={{ fontSize: '11px', color: 'var(--mut)' }}>AWB: {awbMatch[1]}</div>}
+                                </td>
+                                <td>
+                                  {trackMatch && (
+                                    <a
+                                      href={trackMatch[1]}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="mb"
+                                      style={{ display: 'inline-block', textDecoration: 'none', marginRight: '6px' }}
+                                    >
+                                      Track
+                                    </a>
+                                  )}
                                   {['Processing', 'Pending', 'Confirmed'].includes(o.status) && (
                                     <button
                                       type="button"
@@ -294,7 +311,8 @@ export default function MemberPortalPage({ section = 'member' }) {
                                   )}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

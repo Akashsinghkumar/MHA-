@@ -20,6 +20,8 @@ import {
   adminDeleteProduct,
   adminUpsertCategory,
   adminListOrders,
+  adminShipOrderViaShiprocket,
+  adminTrackShiprocketOrder,
   adminUpdateOrderStatus,
   adminRefundOrder,
   adminListUsers,
@@ -110,6 +112,8 @@ router.delete('/products/:id', requirePermission('products'), adminDeleteProduct
 router.post('/categories', requirePermission('categories'), upload.single('image'), adminUpsertCategory);
 
 router.get('/orders', requirePermission('orders'), adminListOrders);
+router.post('/orders/:id/shiprocket', requirePermission('orders'), adminShipOrderViaShiprocket);
+router.get('/orders/:id/shiprocket/track', requirePermission('orders'), adminTrackShiprocketOrder);
 router.put('/orders/:id', requirePermission('orders'), adminUpdateOrderStatus);
 router.post('/orders/:id/refund', requirePermission('orders'), adminRefundOrder);
 

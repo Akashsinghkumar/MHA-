@@ -8,6 +8,7 @@ import {
   trackOrder,
   cancelOrder,
   requestReturnOrder,
+  shiprocketWebhook,
 } from '../controllers/orderController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
@@ -21,6 +22,7 @@ const createOrderSchema = z.object({
   couponCode: z.string().optional(),
 });
 
+router.post('/shiprocket/webhook', shiprocketWebhook);
 router.get('/track/:id', trackOrder);
 router.use(requireAuth);
 router.post('/', validateBody(createOrderSchema), createOrder);

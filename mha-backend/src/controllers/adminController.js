@@ -20,6 +20,12 @@ import {
   UNIT_VALUE_INR,
 } from '../config/constants.js';
 import { processOrderMlmRewards, runMonthlyFundClosing, runMonthlySalaryClosing } from '../services/mlmService.js';
+import {
+  createShiprocketShipment,
+  formatShiprocketNote,
+  parseShiprocketNote,
+  trackShiprocketByAwb,
+} from '../services/shiprocketService.js';
 
 async function logAdminAction(adminId, action, details, ip) {
   try {
@@ -810,13 +816,78 @@ export async function adminListOrders(req, res, next) {
     const orders = await prisma.order.findMany({
       where: status ? { status: String(status) } : {},
       include: {
-        user: { select: { id: true, name: true, phone: true } },
+        user: { select: { id: true, name: true, phone: true, email: true } },
+        address: true,
         items: { include: { product: { select: { name: true } } } },
         payments: true,
       },
       orderBy: { createdAt: 'desc' },
     });
-    res.json({ orders });
+    res.json({
+      orders: orders.map((o) => ({
+        ...o,
+        shiprocket: parseShiprocketNote(o.statusNote),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminShipOrderViaShiprocket(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, name: true, phone: true, email: true } },
+        address: true,
+        items: { include: { product: { select: { id: true, name: true } } } },
+      },
+    });
+    if (!order) throw new AppError('Order not found', 404);
+    if (order.status === 'Cancelled' || order.status === 'Refunded') {
+      throw new AppError('Cannot ship a cancelled or refunded order via Shiprocket', 400);
+    }
+
+    const existingSr = parseShiprocketNote(order.statusNote);
+    if (existingSr?.awbCode) {
+      throw new AppError(`Order already booked on Shiprocket (AWB: ${existingSr.awbCode})`, 409);
+    }
+
+    const shiprocket = await createShiprocketShipment(order);
+    const statusNote = formatShiprocketNote(shiprocket);
+    const nextStatus = order.status === 'Processing' ? 'Shipped' : order.status;
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: { status: nextStatus, statusNote },
+    });
+
+    await logAdminAction(
+      req.admin.id,
+      'SHIPROCKET_SHIP',
+      `Booked #${order.orderNumber} via Shiprocket (${shiprocket.courierName}${shiprocket.awbCode ? ` · AWB ${shiprocket.awbCode}` : ''})`,
+      req.ip
+    );
+
+    res.json({ order: { ...updated, shiprocket }, shiprocket });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminTrackShiprocketOrder(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const order = await prisma.order.findUnique({ where: { id }, select: { id: true, orderNumber: true, statusNote: true } });
+    if (!order) throw new AppError('Order not found', 404);
+    const sr = parseShiprocketNote(order.statusNote);
+    if (!sr?.awbCode) {
+      throw new AppError('No Shiprocket AWB tracking code found for this order yet', 404);
+    }
+    const tracking = await trackShiprocketByAwb(sr.awbCode);
+    res.json({ shiprocket: sr, tracking });
   } catch (err) {
     next(err);
   }
