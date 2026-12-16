@@ -10,12 +10,17 @@ const isLocalhost =
 const API_ORIGIN =
   (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/+$/, '') ||
   (isLocalhost ? 'http://127.0.0.1:5000' : 'https://mha-production-c977c1c9.up.railway.app');
+const PUBLIC_ORIGIN =
+  (import.meta.env.VITE_PUBLIC_SITE_URL || '').replace(/\/+$/, '') ||
+  (isLocalhost ? 'http://127.0.0.1:5174' : 'https://melodious-passion-production-30694a3f.up.railway.app');
 
 function resolveImg(url) {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
   if (url.startsWith('/uploads/')) return `${API_ORIGIN}${url}`;
-  return url;
+  const clean = url.replace(/^\/+/, '');
+  if (clean.startsWith('image/')) return `${PUBLIC_ORIGIN}/${clean}`;
+  return `${API_ORIGIN}/${clean}`;
 }
 
 function toSlug(val) {
@@ -323,6 +328,8 @@ export default function ProductsPage() {
       fd.set('tags', JSON.stringify(selectedTags));
       if (imageFile) {
         fd.set('image', imageFile);
+      } else if (form.existingImageUrl && form.existingImageUrl !== editing?.imageUrl) {
+        fd.set('imageUrl', form.existingImageUrl);
       } else if (!editing && form.existingImageUrl) {
         fd.set('imageUrl', form.existingImageUrl);
       }
@@ -473,6 +480,19 @@ export default function ProductsPage() {
                     <span>{previewUrl ? 'Replace Image' : 'Add Image'}</span>
                   </label>
                 </div>
+                <label style={{ marginTop: '12px' }}>
+                  Or Paste Image URL (Optional)
+                  <input
+                    value={form.existingImageUrl || ''}
+                    onChange={(e) => {
+                      const nextUrl = e.target.value;
+                      setImageFile(null);
+                      setForm({ ...form, existingImageUrl: nextUrl });
+                      setPreviewUrl(resolveImg(nextUrl));
+                    }}
+                    placeholder="https://... or /image/AllEle.webp"
+                  />
+                </label>
               </div>
 
               <div className="wix-card">
