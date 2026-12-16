@@ -1500,3 +1500,109 @@ td {
     grid-template-columns: 1fr;
   }
 }
+
+/* Wix-style Product Management Smooth Animations */
+@keyframes wixEditorSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes wixCardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes wixMenuPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes wixMenuPopUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.wix-prod-shell {
+  animation: wixEditorSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wix-card {
+  animation: wixCardFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.wix-prod-main .wix-card:nth-child(2),
+.wix-prod-side .wix-card:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.wix-prod-main .wix-card:nth-child(3),
+.wix-prod-side .wix-card:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.wix-prod-main .wix-card:nth-child(4),
+.wix-prod-side .wix-card:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.wix-pill-save,
+.wix-pill-cancel,
+.wix-media-add,
+.wix-side-link {
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.wix-pill-save:hover:not(:disabled),
+.wix-pill-cancel:hover {
+  transform: translateY(-1px);
+}
+.wix-pill-save:active:not(:disabled),
+.wix-pill-cancel:active,
+.wix-media-add:active {
+  transform: scale(0.97);
+}
+.wix-list-wrap {
+  animation: wixCardFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wix-list-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.wix-menu-pop {
+  transform-origin: top right;
+  animation: wixMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wix-menu-pop.up {
+  transform-origin: bottom right;
+  animation: wixMenuPopUpIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wix-menu-item {
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.wix-menu-item:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wix-prod-shell,
+  .wix-card,
+  .wix-list-wrap,
+  .wix-menu-pop,
+  .wix-menu-pop.up {
+    animation: none !important;
+    transition: none !important;
+  }
+}
