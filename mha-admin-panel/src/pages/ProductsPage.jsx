@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api.js';
 
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
@@ -90,6 +91,7 @@ const TrashIcon = () => (
 );
 
 export default function ProductsPage() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -367,9 +369,11 @@ export default function ProductsPage() {
 
   const actualNum = Number(form.actualPrice) || 0;
   const offerNum = Number(form.offerPrice) || 0;
+  const savingsAmt = actualNum > offerNum && offerNum > 0 ? actualNum - offerNum : 0;
   const discountPct = actualNum > 0 && offerNum > 0 && actualNum > offerNum
     ? Math.round(((actualNum - offerNum) / actualNum) * 100)
     : 0;
+  const primaryRibbon = selectedTags[0] || '';
 
   const filteredProducts = products.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -417,6 +421,16 @@ export default function ProductsPage() {
               </h2>
             </div>
             <div className="wix-prod-hero-actions">
+              {editing && (
+                <button
+                  type="button"
+                  className="wix-pill-cancel"
+                  title="Duplicate product"
+                  onClick={() => startDuplicate(editing)}
+                >
+                  Duplicate
+                </button>
+              )}
               <button type="button" className="wix-pill-cancel" onClick={closeEditor}>
                 Cancel
               </button>
@@ -430,7 +444,7 @@ export default function ProductsPage() {
             <div className="wix-prod-main">
               <div className="wix-card">
                 <div className="wix-card-head">
-                  <h3>Images and media</h3>
+                  <h3>Images and videos</h3>
                   <small style={{ color: 'var(--mut)' }}>800 × 800 px · 1:1 Square</small>
                 </div>
                 <div className="wix-media-row">
@@ -465,15 +479,32 @@ export default function ProductsPage() {
                 <div className="wix-card-head">
                   <h3>Product info</h3>
                 </div>
+                <p className="wix-section-sub">BASIC INFO</p>
                 <div className="form-grid">
-                  <label style={{ gridColumn: '1 / -1' }}>
-                    Product Name
+                  <label>
+                    Name
                     <input
                       required
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       placeholder="e.g. Royal Comfort 3-Seater Sofa"
                     />
+                  </label>
+                  <label>
+                    Ribbon
+                    <select
+                      value={primaryRibbon}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) setSelectedTags([]);
+                        else setSelectedTags((prev) => [val, ...prev.filter((t) => t !== val)]);
+                      }}
+                    >
+                      <option value="">None</option>
+                      {HOME_TAGS.map((tag) => (
+                        <option key={tag} value={tag}>{tag}</option>
+                      ))}
+                    </select>
                   </label>
                   <label>
                     Subcategory
@@ -484,29 +515,47 @@ export default function ProductsPage() {
                       placeholder="Living Room / Audio / City Rider"
                     />
                   </label>
-                  <label>
-                    Brand
-                    <input
-                      value={form.brand}
-                      onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                      placeholder="MHA"
-                    />
-                  </label>
                 </div>
-                <label>
+                <label style={{ marginTop: '12px' }}>
                   Description
+                  <div className="wix-rte-bar" aria-hidden="true">
+                    <span><b>B</b></span>
+                    <span><i>I</i></span>
+                    <span><u>U</u></span>
+                    <span>• List</span>
+                    <span>1. List</span>
+                    <span>Align</span>
+                  </div>
                   <textarea
-                    rows="3"
+                    rows="4"
+                    className="wix-rte-textarea"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Write clear product details, dimensions, warranty & highlights…"
                   />
                 </label>
+
+                <hr style={{ border: 0, borderTop: '1px solid var(--ln)', margin: '16px 0 12px' }} />
+                <p className="wix-section-sub">ADDITIONAL INFO SECTIONS</p>
+                <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: 'var(--mut)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
+                    <b style={{ color: 'var(--ink)' }}>Product Info</b>
+                    <span>{form.brand || 'MHA'} · {form.subcategory || 'Standard Quality'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
+                    <b style={{ color: 'var(--ink)' }}>Return &amp; Refund Policy</b>
+                    <span>7-Day Easy Return &amp; Replacement</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px' }}>
+                    <b style={{ color: 'var(--ink)' }}>Shipping Info</b>
+                    <span>Fast Dispatch from MHA Warehouse</span>
+                  </div>
+                </div>
               </div>
 
               <div className="wix-card">
                 <div className="wix-card-head">
-                  <h3>Pricing &amp; Inventory</h3>
+                  <h3>Pricing</h3>
                   {discountPct > 0 && (
                     <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
                       {discountPct}% OFF
@@ -532,6 +581,47 @@ export default function ProductsPage() {
                       value={form.offerPrice}
                       onChange={(e) => setForm({ ...form, offerPrice: e.target.value })}
                       placeholder="9999"
+                    />
+                  </label>
+                </div>
+                <div className="wix-metric-3">
+                  <div className="wix-metric-box">
+                    <span>Compare Price (MRP)</span>
+                    <strong>{inr(actualNum)}</strong>
+                  </div>
+                  <div className="wix-metric-box">
+                    <span>Customer Savings</span>
+                    <strong>{inr(savingsAmt)}</strong>
+                  </div>
+                  <div className="wix-metric-box">
+                    <span>Discount</span>
+                    <strong>{discountPct}%</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Inventory and shipping</h3>
+                </div>
+                <div className="form-grid">
+                  <label>
+                    Status
+                    <select
+                      value={Number(form.stock || 0) > 0 ? 'in' : 'out'}
+                      onChange={(e) =>
+                        setForm({ ...form, stock: e.target.value === 'in' ? (Number(form.stock) > 0 ? form.stock : '50') : '0' })
+                      }
+                    >
+                      <option value="in">In stock</option>
+                      <option value="out">Out of stock</option>
+                    </select>
+                  </label>
+                  <label>
+                    SKU
+                    <input
+                      readOnly
+                      value={editing ? `MHA-${String(editing.id).padStart(4, '0')}` : 'Auto-generated'}
                     />
                   </label>
                   <label>
@@ -560,7 +650,7 @@ export default function ProductsPage() {
             <div className="wix-prod-side">
               <div className="wix-card">
                 <div className="wix-card-head">
-                  <h3>Visibility &amp; Home Sections</h3>
+                  <h3>Visibility</h3>
                 </div>
                 <div className="wix-check-list">
                   <label className="wix-check-item">
@@ -637,10 +727,74 @@ export default function ProductsPage() {
                   </div>
                 )}
               </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Marketing &amp; SEO</h3>
+                </div>
+                <div className="wix-side-links">
+                  <button type="button" className="wix-side-link" onClick={() => navigate('/offers')}>
+                    <MegaphoneIcon />
+                    <span>Create Coupon / Offer</span>
+                  </button>
+                  {editing && (
+                    <button type="button" className="wix-side-link" onClick={() => openPromote(editing)}>
+                      <EditIcon />
+                      <span>Promote this product</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Advanced</h3>
+                </div>
+                <label>
+                  Fulfilled by
+                  <input readOnly value="MHA Store (Self fulfilled)" />
+                </label>
+                <label>
+                  Brand
+                  <input
+                    value={form.brand}
+                    onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                    placeholder="MHA"
+                  />
+                </label>
+              </div>
+
+              <div className="wix-card">
+                <div className="wix-card-head">
+                  <h3>Product summary</h3>
+                </div>
+                <div className="wix-perf-grid">
+                  <div>
+                    <span>Selling Price</span>
+                    <strong>{inr(offerNum)}</strong>
+                  </div>
+                  <div>
+                    <span>Stock</span>
+                    <strong>{form.stock || 0}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
+          </div>
+
+          <div className="wix-bottom-bar">
+            <button type="button" className="btn ghost" onClick={closeEditor}>
+              Cancel
+            </button>
+            <button type="submit" className="btn" disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
           </div>
         </form>
       )}
+
+      {!editorOpen && (
+      <>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -720,8 +874,12 @@ export default function ProductsPage() {
               const openUp = idx >= filteredProducts.length - 2 && filteredProducts.length > 3;
               const inStock = Number(p.stock || 0) > 0;
               return (
-                <tr key={p.id}>
-                  <td>
+                <tr
+                  key={p.id}
+                  className="wix-row-clickable"
+                  onClick={() => startEdit(p)}
+                >
+                  <td onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       className="wix-row-check"
@@ -762,7 +920,7 @@ export default function ProductsPage() {
                       {inStock ? `In stock (${p.stock})` : 'Out of stock'}
                     </span>
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                     <div className="wix-row-actions">
                       <button
                         type="button"
@@ -820,6 +978,8 @@ export default function ProductsPage() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
     </>
   );
 }
