@@ -807,6 +807,7 @@ export async function adminListProducts(req, res, next) {
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
+    res.set('Cache-Control', 'no-store');
     res.json({ products });
   } catch (err) {
     next(err);
@@ -823,6 +824,7 @@ export async function adminListTrashedProducts(_req, res, next) {
       },
       orderBy: { updatedAt: 'desc' },
     });
+    res.set('Cache-Control', 'no-store');
     res.json({ products });
   } catch (err) {
     next(err);

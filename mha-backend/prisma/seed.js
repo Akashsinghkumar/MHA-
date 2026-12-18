@@ -72,7 +72,7 @@ async function main() {
   for (const c of CATEGORIES) {
     const cat = await prisma.category.upsert({
       where: { slug: c.slug },
-      update: { name: c.name, imageUrl: c.imageUrl, sortOrder: c.sortOrder },
+      update: {},
       create: c,
     });
     categoryMap[c.name] = cat.id;
@@ -82,19 +82,7 @@ async function main() {
   for (const [id, name, catName, offerPrice, actualPrice, emoji, rating, accentColor, photo, subcategory, tags] of RAW_PRODUCTS) {
     await prisma.product.upsert({
       where: { id },
-      update: {
-        name,
-        categoryId: categoryMap[catName],
-        subcategory,
-        brand: BRAND_BY_CATEGORY[catName] || 'MHA',
-        offerPrice,
-        actualPrice,
-        emoji,
-        rating,
-        accentColor,
-        imageUrl: `/image/${photo}`,
-        tags,
-      },
+      update: {},
       create: {
         id,
         name,
@@ -166,14 +154,7 @@ async function main() {
   for (const o of offers) {
     const offer = await prisma.offer.upsert({
       where: { slug: o.slug },
-      update: {
-        title: o.title,
-        tagline: o.tagline,
-        description: o.description,
-        bannerImage: o.bannerImage,
-        promoCode: o.promoCode || null,
-        endDate: o.endDate || null,
-      },
+      update: {},
       create: {
         slug: o.slug,
         title: o.title,
