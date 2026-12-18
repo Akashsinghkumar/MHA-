@@ -1,10 +1,14 @@
 import multer from 'multer';
+import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from './errorHandler.js';
 
+const uploadDir = path.resolve('uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, path.resolve('uploads'));
+    cb(null, uploadDir);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -14,19 +18,17 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (_req, file, cb) => {
+  const mime = String(file.mimetype || '').toLowerCase();
   const allowed = [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
     'application/pdf',
     'video/mp4',
     'video/webm',
     'video/quicktime',
   ];
-  if (allowed.includes(file.mimetype)) {
+  if (mime.startsWith('image/') || allowed.includes(mime)) {
     cb(null, true);
   } else {
-    cb(new AppError('Only JPG, PNG, WebP images, MP4/WebM/MOV videos, and PDF files are allowed', 400));
+    cb(new AppError('Only image files (JPG, PNG, WebP, AVIF, etc.), MP4/WebM/MOV videos, and PDF files are allowed', 400));
   }
 };
 

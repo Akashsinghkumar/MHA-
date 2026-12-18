@@ -137,6 +137,7 @@ export default function ProductsPage() {
   const heroMenuRef = useRef(null);
   const newMenuRef = useRef(null);
   const imageInputRef = useRef(null);
+  const replaceMainInputRef = useRef(null);
   const videoInputRef = useRef(null);
 
   const [showNewCat, setShowNewCat] = useState(false);
@@ -349,15 +350,21 @@ export default function ProductsPage() {
       setPreviewUrl(url);
       setPreviewIsVideo(false);
       if (rest.length) setExtraImageFiles((prev) => [...prev, ...rest]);
-    } else if (!imageFile && files.length === 1) {
-      setImageFile(files[0]);
-      setPreviewUrl(URL.createObjectURL(files[0]));
-      setPreviewIsVideo(false);
     } else {
       setExtraImageFiles((prev) => [...prev, ...files]);
       setPreviewUrl(URL.createObjectURL(files[0]));
       setPreviewIsVideo(false);
     }
+    e.target.value = '';
+  }
+
+  function handleReplaceMainImage(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMediaMenuOpen(false);
+    setImageFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setPreviewIsVideo(false);
     e.target.value = '';
   }
 
@@ -849,7 +856,19 @@ export default function ProductsPage() {
               <div className="mha-card">
                 <div className="mha-card-head">
                   <h3>Images and videos</h3>
-                  <small style={{ color: 'var(--mut)' }}>Images (800×800) · Videos (MP4/WebM up to 25MB)</small>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <small style={{ color: 'var(--mut)' }}>Main + up to 8 angle images · Videos (MP4/WebM up to 25MB)</small>
+                    {(imageFile || form.existingImageUrl) && (
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        style={{ padding: '4px 10px', fontSize: '12px' }}
+                        onClick={() => replaceMainInputRef.current?.click()}
+                      >
+                        Change Main Image
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="mha-media-row">
                   <div className="mha-media-main">
@@ -1004,6 +1023,13 @@ export default function ProductsPage() {
                       multiple
                       style={{ display: 'none' }}
                       onChange={handleImageSelect}
+                    />
+                    <input
+                      ref={replaceMainInputRef}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={handleReplaceMainImage}
                     />
                     <input
                       ref={videoInputRef}

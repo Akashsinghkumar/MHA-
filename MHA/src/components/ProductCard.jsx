@@ -12,11 +12,29 @@ export default function ProductCard({ product }) {
       <button
         className="im"
         type="button"
-        style={{ background: product.accentColor, border: 0 }}
+        style={{ background: product.accentColor, border: 0, position: 'relative' }}
         aria-label={`View ${product.name}`}
         onClick={() => setSelectedProduct(product)}
       >
         <img src={product.imageUrl} alt={product.name} loading="lazy" />
+        {Array.isArray(product.images) && product.images.length > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              right: '8px',
+              bottom: '8px',
+              background: 'rgba(15, 23, 42, 0.78)',
+              color: '#fff',
+              fontSize: '11px',
+              fontWeight: 700,
+              padding: '3px 8px',
+              borderRadius: '999px',
+              lineHeight: 1.2,
+            }}
+          >
+            +{product.images.length} photos
+          </span>
+        )}
       </button>
       <div className="pb">
         <h3 onClick={() => setSelectedProduct(product)} style={{ cursor: 'pointer' }}>{product.name}</h3>
