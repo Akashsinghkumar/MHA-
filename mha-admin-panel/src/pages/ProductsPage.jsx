@@ -149,7 +149,7 @@ export default function ProductsPage() {
   async function load() {
     try {
       const [pRes, tRes, cRes] = await Promise.all([
-        apiFetch('/products?limit=200'),
+        apiFetch('/admin/products?limit=200'),
         apiFetch('/admin/products/trash').catch(() => ({ products: [] })),
         apiFetch('/categories'),
       ]);

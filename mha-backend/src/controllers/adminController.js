@@ -5,6 +5,7 @@ import env from '../config/env.js';
 import { clearLiveAdminPresence, getLiveAdminPresence } from '../middleware/adminAuth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getUploadedFileUrl } from '../services/uploadService.js';
+import { cacheDelPattern } from '../config/redis.js';
 import { createAndSendOtp, verifyOtpCode } from '../services/otpService.js';
 import { refundGatewayPayment } from '../services/paymentService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
@@ -715,6 +716,7 @@ export async function adminCreateProduct(req, res, next) {
     });
 
     await logAdminAction(req.admin.id, 'CREATE_PRODUCT', `Created product #${product.id}: ${product.name}`, req.ip);
+    await cacheDelPattern('mha:*');
     res.status(201).json({ product });
   } catch (err) {
     next(err);
@@ -774,6 +776,7 @@ export async function adminUpdateProduct(req, res, next) {
 
     const product = await prisma.product.update({ where: { id }, data, include: { images: true } });
     await logAdminAction(req.admin.id, 'UPDATE_PRODUCT', `Updated product #${id}`, req.ip);
+    await cacheDelPattern('mha:*');
     res.json({ product });
   } catch (err) {
     next(err);
@@ -785,7 +788,26 @@ export async function adminDeleteProduct(req, res, next) {
     const id = Number(req.params.id);
     await prisma.product.update({ where: { id }, data: { isActive: false } });
     await logAdminAction(req.admin.id, 'DELETE_PRODUCT', `Moved product #${id} to Trash`, req.ip);
+    await cacheDelPattern('mha:*');
     res.json({ message: 'Product moved to Trash' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminListProducts(req, res, next) {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
+    const products = await prisma.product.findMany({
+      where: { isActive: true },
+      include: {
+        category: { select: { id: true, name: true, slug: true } },
+        images: { orderBy: { sortOrder: 'asc' } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    res.json({ products });
   } catch (err) {
     next(err);
   }
@@ -815,6 +837,7 @@ export async function adminRestoreProduct(req, res, next) {
       data: { isActive: true },
     });
     await logAdminAction(req.admin.id, 'RESTORE_PRODUCT', `Restored product #${id}: ${product.name}`, req.ip);
+    await cacheDelPattern('mha:*');
     res.json({ product, message: `Recovered "${product.name}" from Trash.` });
   } catch (err) {
     next(err);
@@ -842,6 +865,7 @@ export async function adminPermanentDeleteProduct(req, res, next) {
     ]);
 
     await logAdminAction(req.admin.id, 'PERMANENT_DELETE_PRODUCT', `Permanently deleted product #${id}: ${existing.name}`, req.ip);
+    await cacheDelPattern('mha:*');
     res.json({ message: `Permanently deleted "${existing.name}".` });
   } catch (err) {
     next(err);
@@ -946,6 +970,7 @@ export async function adminBulkImportProducts(req, res, next) {
       `Bulk imported products: ${createdCount} created, ${updatedCount} updated, ${skippedCount} skipped`,
       req.ip
     );
+    await cacheDelPattern('mha:*');
 
     res.status(201).json({
       createdCount,

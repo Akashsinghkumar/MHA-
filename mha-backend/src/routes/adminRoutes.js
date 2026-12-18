@@ -15,6 +15,7 @@ import {
   adminUpdateStaff,
   adminDeleteStaff,
   getDashboardStats,
+  adminListProducts,
   adminCreateProduct,
   adminBulkImportProducts,
   adminUpdateProduct,
@@ -110,6 +111,7 @@ const uploadProductMedia = upload.fields([
   { name: 'video', maxCount: 1 },
 ]);
 
+router.get('/products', requirePermission('products'), adminListProducts);
 router.get('/products/trash', requirePermission('products'), adminListTrashedProducts);
 router.post('/products', requirePermission('products'), uploadProductMedia, adminCreateProduct);
 router.post('/products/bulk', requirePermission('products'), adminBulkImportProducts);
