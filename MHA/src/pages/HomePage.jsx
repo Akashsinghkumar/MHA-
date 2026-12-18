@@ -28,8 +28,14 @@ export default function HomePage() {
     return () => clearInterval(t);
   }, [slides.length]);
 
-  const bestSellers = products.filter((p) => p.tags.includes('Best Sellers')).slice(0, 4);
-  const newArrivals = products.filter((p) => p.tags.includes('New Arrivals')).slice(0, 4);
+  const newestProducts = [...products].sort((a, b) => Number(b.id) - Number(a.id));
+  const taggedBestSellers = newestProducts.filter((p) => p.tags.includes('Best Sellers'));
+  const bestSellers = (taggedBestSellers.length ? taggedBestSellers : newestProducts).slice(0, 4);
+  const taggedNewArrivals = newestProducts.filter((p) => p.tags.includes('New Arrivals'));
+  const newArrivals = [
+    ...taggedNewArrivals,
+    ...newestProducts.filter((p) => !p.tags.includes('New Arrivals')),
+  ].slice(0, 8);
   const promo = siteContent.home_promo || {};
 
   function renderHomeGroup(items) {

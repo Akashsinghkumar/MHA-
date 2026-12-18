@@ -180,7 +180,7 @@ export default function ProductsPage() {
     setMsg('');
     setEditing(null);
     setForm({ ...EMPTY_FORM, categoryId: String(categories[0]?.id || '') });
-    setSelectedTags([]);
+    setSelectedTags(['New Arrivals']);
     setImageFile(null);
     setExtraImageFiles([]);
     setVideoFile(null);
