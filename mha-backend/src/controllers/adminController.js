@@ -791,6 +791,116 @@ export async function adminDeleteProduct(req, res, next) {
   }
 }
 
+function defaultCategoryImage(catName) {
+  const lower = String(catName || '').toLowerCase();
+  if (lower.includes('furniture') || lower.includes('sofa') || lower.includes('home')) return '/image/Sofa.webp';
+  if (lower.includes('ev') || lower.includes('scooter')) return '/image/Sector.webp';
+  if (lower.includes('accessor')) return '/image/Accessories.webp';
+  return '/image/AllEle.webp';
+}
+
+export async function adminBulkImportProducts(req, res, next) {
+  try {
+    const rows = Array.isArray(req.body?.products) ? req.body.products : [];
+    if (!rows.length) {
+      throw new AppError('No product rows found in upload.', 400);
+    }
+    if (rows.length > 500) {
+      throw new AppError('Maximum 500 products can be imported at once.', 400);
+    }
+
+    const categories = await prisma.category.findMany();
+    const catByKey = new Map();
+    for (const c of categories) {
+      catByKey.set(String(c.name).trim().toLowerCase(), c);
+      catByKey.set(String(c.slug).trim().toLowerCase(), c);
+    }
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    for (const raw of rows) {
+      const name = String(raw?.name || '').trim();
+      const offerNum = Number(raw?.offerPrice ?? raw?.actualPrice ?? 0);
+      const actualNum = Number(raw?.actualPrice ?? raw?.offerPrice ?? 0);
+      if (!name || !(offerNum > 0)) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const catLabel = String(raw?.category || 'Electronics').trim() || 'Electronics';
+      const catKey = catLabel.toLowerCase();
+      const catSlug = catKey.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other';
+      let category = catByKey.get(catKey) || catByKey.get(catSlug);
+      if (!category) {
+        category = await prisma.category.create({
+          data: {
+            name: catLabel,
+            slug: catSlug,
+            sortOrder: catByKey.size + 1,
+            imageUrl: defaultCategoryImage(catLabel),
+          },
+        });
+        catByKey.set(catKey, category);
+        catByKey.set(catSlug, category);
+      }
+
+      const rawTags = Array.isArray(raw?.tags)
+        ? raw.tags
+        : String(raw?.tags || '')
+            .split(/[,;|]/)
+            .map((t) => t.trim())
+            .filter(Boolean);
+      const tags = rawTags.length ? rawTags : ['New Arrivals'];
+
+      const payload = {
+        name,
+        description: String(raw?.description || '').trim() || null,
+        categoryId: category.id,
+        subcategory: String(raw?.subcategory || 'General').trim() || 'General',
+        brand: String(raw?.brand || 'MHA').trim() || 'MHA',
+        actualPrice: actualNum > 0 ? actualNum : offerNum,
+        offerPrice: offerNum,
+        rating: Number(raw?.rating) > 0 ? Math.min(5, Number(raw.rating)) : 4.5,
+        stock: Number.isFinite(Number(raw?.stock)) ? Math.max(0, Number(raw.stock)) : 50,
+        imageUrl: String(raw?.imageUrl || '').trim() || defaultCategoryImage(catLabel),
+        tags,
+        isActive: true,
+      };
+
+      const existing = await prisma.product.findFirst({
+        where: { name: { equals: name, mode: 'insensitive' }, categoryId: category.id },
+        select: { id: true },
+      });
+
+      if (existing) {
+        await prisma.product.update({ where: { id: existing.id }, data: payload });
+        updatedCount += 1;
+      } else {
+        await prisma.product.create({ data: payload });
+        createdCount += 1;
+      }
+    }
+
+    await logAdminAction(
+      req.admin.id,
+      'BULK_IMPORT_PRODUCTS',
+      `Bulk imported products: ${createdCount} created, ${updatedCount} updated, ${skippedCount} skipped`,
+      req.ip
+    );
+
+    res.status(201).json({
+      createdCount,
+      updatedCount,
+      skippedCount,
+      message: `Bulk import complete: ${createdCount} added, ${updatedCount} updated${skippedCount ? `, ${skippedCount} skipped` : ''}.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function adminUpsertCategory(req, res, next) {
   try {
     const { id, name, slug, sortOrder } = req.body;

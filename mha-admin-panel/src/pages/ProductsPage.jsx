@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import * as XLSX from 'xlsx';
 import { apiFetch } from '../api.js';
 
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
@@ -117,6 +118,11 @@ export default function ProductsPage() {
   const [previewIsVideo, setPreviewIsVideo] = useState(false);
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkRows, setBulkRows] = useState([]);
+  const [bulkFileName, setBulkFileName] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -127,6 +133,7 @@ export default function ProductsPage() {
   const menuWrapRef = useRef(null);
   const mediaMenuRef = useRef(null);
   const heroMenuRef = useRef(null);
+  const newMenuRef = useRef(null);
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
 
@@ -162,6 +169,9 @@ export default function ProductsPage() {
       if (heroMenuRef.current && !heroMenuRef.current.contains(e.target)) {
         setHeroMenuOpen(false);
       }
+      if (newMenuRef.current && !newMenuRef.current.contains(e.target)) {
+        setNewMenuOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
@@ -180,7 +190,7 @@ export default function ProductsPage() {
     setMsg('');
     setEditing(null);
     setForm({ ...EMPTY_FORM, categoryId: String(categories[0]?.id || '') });
-    setSelectedTags(['New Arrivals']);
+    setSelectedTags([]);
     setImageFile(null);
     setExtraImageFiles([]);
     setVideoFile(null);
@@ -356,6 +366,115 @@ export default function ProductsPage() {
     e.target.value = '';
   }
 
+  function downloadSampleTemplate() {
+    const sampleData = [
+      {
+        Name: 'MHA Urban EV Pro Scooter',
+        Category: 'EV Scooters',
+        Subcategory: 'City Rider',
+        Brand: 'MHA',
+        ActualPrice: 89999,
+        OfferPrice: 79999,
+        Stock: 25,
+        Rating: 4.8,
+        Tags: 'New Arrivals, Best Sellers',
+        ImageUrl: '/image/Sector.webp',
+        Description: '110km range electric scooter with fast charging.',
+      },
+      {
+        Name: 'Royal Comfort 3-Seater Sofa',
+        Category: 'Furniture',
+        Subcategory: 'Living Room',
+        Brand: 'MHA',
+        ActualPrice: 24999,
+        OfferPrice: 18999,
+        Stock: 15,
+        Rating: 4.7,
+        Tags: 'New Arrivals',
+        ImageUrl: '/image/Sofa.webp',
+        Description: 'Premium solid wood frame sofa with velvet upholstery.',
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(sampleData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Products');
+    XLSX.writeFile(wb, 'mha-bulk-products-template.xlsx');
+  }
+
+  async function handleBulkFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr('');
+    setMsg('');
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const firstSheet = wb.SheetNames[0];
+      if (!firstSheet) throw new Error('No sheet found in file.');
+      const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+      const pick = (obj, keys) => {
+        const lowerMap = {};
+        for (const [k, v] of Object.entries(obj)) {
+          lowerMap[String(k).trim().toLowerCase().replace(/[\s_-]+/g, '')] = v;
+        }
+        for (const k of keys) {
+          if (lowerMap[k] !== undefined && String(lowerMap[k]).trim() !== '') return lowerMap[k];
+        }
+        return '';
+      };
+
+      const parsed = rawRows
+        .map((r) => ({
+          name: String(pick(r, ['name', 'productname', 'title'])).trim(),
+          category: String(pick(r, ['category', 'categoryname', 'productcategory']) || 'Electronics').trim(),
+          subcategory: String(pick(r, ['subcategory', 'subcat', 'type']) || 'General').trim(),
+          brand: String(pick(r, ['brand']) || 'MHA').trim(),
+          actualPrice: Number(pick(r, ['actualprice', 'mrp', 'compareprice', 'price']) || 0),
+          offerPrice: Number(pick(r, ['offerprice', 'sellingprice', 'saleprice', 'price', 'actualprice']) || 0),
+          stock: Number(pick(r, ['stock', 'qty', 'quantity']) || 50),
+          rating: Number(pick(r, ['rating']) || 4.5),
+          tags: String(pick(r, ['tags', 'hometags', 'ribbon']) || 'New Arrivals').trim(),
+          imageUrl: String(pick(r, ['imageurl', 'image', 'photo']) || '').trim(),
+          description: String(pick(r, ['description', 'desc', 'details']) || '').trim(),
+        }))
+        .filter((r) => r.name);
+
+      if (!parsed.length) {
+        throw new Error('No valid product rows found. Ensure your file has a "Name" and "OfferPrice" column.');
+      }
+      setBulkFileName(file.name);
+      setBulkRows(parsed);
+    } catch (error) {
+      setErr(error.message || 'Could not parse CSV/Excel file.');
+      setBulkRows([]);
+      setBulkFileName('');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
+  async function submitBulkImport() {
+    if (!bulkRows.length) return;
+    setBulkBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      const res = await apiFetch('/admin/products/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ products: bulkRows }),
+      });
+      setMsg(res.message || `Imported ${res.createdCount || 0} products.`);
+      setBulkOpen(false);
+      setBulkRows([]);
+      setBulkFileName('');
+      load();
+    } catch (error) {
+      setErr(error.message || 'Bulk product import failed.');
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function handleCreateCategory(e) {
     e.preventDefault();
     const clean = newCatName.trim();
@@ -485,14 +604,117 @@ export default function ProductsPage() {
           </p>
         </div>
         {!editorOpen && (
-          <button type="button" className="btn" onClick={openNewProduct}>
-            + New Product
-          </button>
+          <div style={{ position: 'relative' }} ref={newMenuRef}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setNewMenuOpen((prev) => !prev)}
+            >
+              + New Product ▾
+            </button>
+            {newMenuOpen && (
+              <div className="mha-menu-pop" role="menu" style={{ minWidth: '220px' }}>
+                <button
+                  type="button"
+                  className="mha-menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setNewMenuOpen(false);
+                    setBulkOpen(false);
+                    openNewProduct();
+                  }}
+                >
+                  <span>+ Single Product</span>
+                </button>
+                <button
+                  type="button"
+                  className="mha-menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setNewMenuOpen(false);
+                    setBulkOpen(true);
+                  }}
+                >
+                  <span>Bulk Add (CSV / Excel)</span>
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       {msg && <div className="cms-toast-bar">{msg}</div>}
       {err && <div className="err" style={{ marginBottom: '14px' }}>{err}</div>}
+
+      {bulkOpen && !editorOpen && (
+        <div className="card-box" style={{ borderColor: 'var(--brand)', marginBottom: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <div>
+              <h3 style={{ margin: 0, color: 'var(--brand)' }}>Bulk Add Products (CSV / Excel)</h3>
+              <small style={{ color: 'var(--mut)' }}>
+                Upload `.csv`, `.xlsx`, or `.xls` — products auto-map to their Category &amp; appear on the Public Website.
+              </small>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="button" className="btn sm teal" onClick={downloadSampleTemplate}>
+                Download Excel Template
+              </button>
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={() => {
+                  setBulkOpen(false);
+                  setBulkRows([]);
+                  setBulkFileName('');
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            <label className="btn sm" style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', margin: 0 }}>
+              <input
+                type="file"
+                accept=".csv,.xlsx,.xls"
+                style={{ display: 'none' }}
+                onChange={handleBulkFileChange}
+              />
+              <span>{bulkFileName ? `Change File (${bulkFileName})` : 'Choose CSV / Excel File'}</span>
+            </label>
+            {bulkRows.length > 0 && (
+              <button type="button" className="btn sm teal" disabled={bulkBusy} onClick={submitBulkImport}>
+                {bulkBusy ? 'Importing…' : `Import ${bulkRows.length} Products to Database`}
+              </button>
+            )}
+          </div>
+
+          {bulkRows.length > 0 && (
+            <div className="table-wrap" style={{ maxHeight: '260px', overflowY: 'auto' }}>
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Name</th><th>Category</th><th>Subcategory</th><th>MRP</th><th>Offer Price</th><th>Stock</th><th>Tags</th></tr>
+                </thead>
+                <tbody>
+                  {bulkRows.map((r, i) => (
+                    <tr key={`${r.name}-${i}`}>
+                      <td>{i + 1}</td>
+                      <td><b>{r.name}</b></td>
+                      <td>{r.category}</td>
+                      <td>{r.subcategory}</td>
+                      <td>{inr(r.actualPrice)}</td>
+                      <td><b>{inr(r.offerPrice)}</b></td>
+                      <td>{r.stock}</td>
+                      <td><small>{r.tags}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {editorOpen && (
         <form onSubmit={handleSave} className="mha-prod-shell" style={{ marginBottom: '22px' }}>

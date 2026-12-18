@@ -16,6 +16,7 @@ import {
   adminDeleteStaff,
   getDashboardStats,
   adminCreateProduct,
+  adminBulkImportProducts,
   adminUpdateProduct,
   adminDeleteProduct,
   adminUpsertCategory,
@@ -107,6 +108,7 @@ const uploadProductMedia = upload.fields([
 ]);
 
 router.post('/products', requirePermission('products'), uploadProductMedia, adminCreateProduct);
+router.post('/products/bulk', requirePermission('products'), adminBulkImportProducts);
 router.put('/products/:id', requirePermission('products'), uploadProductMedia, adminUpdateProduct);
 router.delete('/products/:id', requirePermission('products'), adminDeleteProduct);
 router.post('/categories', requirePermission('categories'), upload.single('image'), adminUpsertCategory);
