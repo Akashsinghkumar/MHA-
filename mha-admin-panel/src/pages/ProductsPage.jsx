@@ -528,6 +528,7 @@ export default function ProductsPage() {
       fd.set('stock', String(form.stock || 50));
       fd.set('description', form.description.trim());
       fd.set('tags', JSON.stringify(selectedTags));
+      fd.set('isActive', form.showInStore ? 'true' : 'false');
       if (imageFile) {
         fd.set('image', imageFile);
       } else if (form.existingImageUrl && form.existingImageUrl !== editing?.imageUrl) {
@@ -590,6 +591,26 @@ export default function ProductsPage() {
       load();
     } catch (e) {
       setErr(e.message || 'Could not permanently delete product');
+    }
+  }
+
+  async function handleEmptyTrash() {
+    if (!trashedProducts.length) return;
+    if (!confirm(`Permanently delete all ${trashedProducts.length} trashed product(s) from database?`)) return;
+    setErr('');
+    setMsg('');
+    try {
+      const results = await Promise.allSettled(
+        trashedProducts.map((p) => apiFetch(`/admin/products/${p.id}/permanent`, { method: 'DELETE' }))
+      );
+      const ok = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - ok;
+      setMsg(
+        `Deleted ${ok} product(s) permanently from database.${failed ? ` (${failed} kept because they have past orders.)` : ''}`
+      );
+      load();
+    } catch (e) {
+      setErr(e.message || 'Could not empty trash');
     }
   }
 
@@ -859,6 +880,20 @@ export default function ProductsPage() {
                       }}
                     >
                       <img src={imageFile ? URL.createObjectURL(imageFile) : resolveImg(form.existingImageUrl)} alt="Main thumbnail" />
+                      <button
+                        type="button"
+                        className="mha-media-remove"
+                        title="Remove main image"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setImageFile(null);
+                          setForm((prev) => ({ ...prev, existingImageUrl: '' }));
+                          setPreviewUrl('');
+                          setPreviewIsVideo(false);
+                        }}
+                      >
+                        ✕
+                      </button>
                     </div>
                   )}
 
@@ -1361,6 +1396,11 @@ export default function ProductsPage() {
           {listTab === 'active' && selectedIds.length > 0 && (
             <button type="button" className="btn sm danger" onClick={handleBulkRemove}>
               Move Selected to Trash ({selectedIds.length})
+            </button>
+          )}
+          {listTab === 'trash' && trashedProducts.length > 0 && (
+            <button type="button" className="btn sm danger" onClick={handleEmptyTrash}>
+              Empty Trash ({trashedProducts.length})
             </button>
           )}
         </div>
