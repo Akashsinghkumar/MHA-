@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -106,4 +107,60 @@ export async function getUploadedFileUrl(file) {
   }
 
   return `/uploads/${file.filename}`;
+}
+
+function extractCloudinaryPublicId(url) {
+  try {
+    const parsed = new URL(url);
+    const idx = parsed.pathname.indexOf('/upload/');
+    if (idx === -1) return null;
+    let rest = parsed.pathname.slice(idx + '/upload/'.length);
+    rest = rest.replace(/^v\d+\//, '');
+    rest = rest.replace(/\.[^/.]+$/, '');
+    return rest ? decodeURIComponent(rest) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deletes an uploaded image/video from Cloudinary or local /uploads/ storage.
+ * Static /image/* assets are ignored; failures never block DB updates.
+ */
+export async function deleteUploadedFileUrl(url) {
+  if (!url || typeof url !== 'string') return;
+  const clean = url.trim();
+  if (!clean || clean.startsWith('/image/')) return;
+
+  if (clean.startsWith('/uploads/')) {
+    const filename = path.basename(clean);
+    if (filename) {
+      await fs.unlink(path.resolve('uploads', filename)).catch(() => {});
+    }
+    return;
+  }
+
+  if (!clean.includes('res.cloudinary.com/') || !clean.includes('/upload/')) return;
+
+  const creds = getCloudinaryCredentials();
+  if (!creds.cloudName || !creds.apiKey || !creds.apiSecret) return;
+
+  const publicId = extractCloudinaryPublicId(clean);
+  if (!publicId) return;
+
+  const resourceType = clean.includes('/video/upload/') ? 'video' : 'image';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signaturePayload = `public_id=${publicId}&timestamp=${timestamp}${creds.apiSecret}`;
+  const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
+
+  const form = new FormData();
+  form.append('public_id', publicId);
+  form.append('api_key', creds.apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('signature', signature);
+
+  await fetch(`https://api.cloudinary.com/v1_1/${creds.cloudName}/${resourceType}/destroy`, {
+    method: 'POST',
+    body: form,
+  }).catch(() => {});
 }

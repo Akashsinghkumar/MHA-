@@ -4,7 +4,7 @@ import prisma from '../config/db.js';
 import env from '../config/env.js';
 import { clearLiveAdminPresence, getLiveAdminPresence } from '../middleware/adminAuth.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { getUploadedFileUrl } from '../services/uploadService.js';
+import { getUploadedFileUrl, deleteUploadedFileUrl } from '../services/uploadService.js';
 import { cacheDelPattern } from '../config/redis.js';
 import { createAndSendOtp, verifyOtpCode } from '../services/otpService.js';
 import { refundGatewayPayment } from '../services/paymentService.js';
@@ -726,6 +726,12 @@ export async function adminCreateProduct(req, res, next) {
 export async function adminUpdateProduct(req, res, next) {
   try {
     const id = Number(req.params.id);
+    const existingProduct = await prisma.product.findUnique({
+      where: { id },
+      include: { images: { orderBy: { sortOrder: 'asc' } } },
+    });
+    if (!existingProduct) throw new AppError('Product not found', 404);
+
     const { keepMediaUrls, ...restBody } = req.body;
     const data = { ...restBody };
     const mainFile = req.files?.image?.[0] || req.file;
@@ -748,7 +754,12 @@ export async function adminUpdateProduct(req, res, next) {
       videoFile ? getUploadedFileUrl(videoFile) : Promise.resolve(null),
     ]);
 
-    if (keepMediaUrls !== undefined || extraUrls.length > 0 || videoUrl) {
+    const urlsToDelete = [];
+    if (data.imageUrl && existingProduct.imageUrl && data.imageUrl !== existingProduct.imageUrl) {
+      urlsToDelete.push(existingProduct.imageUrl);
+    }
+
+    if (keepMediaUrls !== undefined || extraUrls.length > 0 || videoUrl || urlsToDelete.length > 0) {
       let kept = [];
       if (typeof keepMediaUrls === 'string') {
         try {
@@ -758,13 +769,20 @@ export async function adminUpdateProduct(req, res, next) {
       } else if (Array.isArray(keepMediaUrls)) {
         kept = keepMediaUrls.filter(Boolean);
       } else {
-        const existingMedia = await prisma.productImage.findMany({
-          where: { productId: id },
-          orderBy: { sortOrder: 'asc' },
-          select: { imageUrl: true },
-        });
-        kept = existingMedia.map((m) => m.imageUrl);
+        kept = (existingProduct.images || []).map((m) => m.imageUrl);
       }
+
+      if (urlsToDelete.length > 0) {
+        kept = kept.filter((u) => u !== existingProduct.imageUrl);
+      }
+
+      const keptSet = new Set(kept);
+      for (const oldImg of existingProduct.images || []) {
+        if (oldImg.imageUrl && !keptSet.has(oldImg.imageUrl)) {
+          urlsToDelete.push(oldImg.imageUrl);
+        }
+      }
+
       const nextMedia = [...kept, ...extraUrls, ...(videoUrl ? [videoUrl] : [])].filter(Boolean);
       await prisma.productImage.deleteMany({ where: { productId: id } });
       if (nextMedia.length > 0) {
@@ -775,6 +793,9 @@ export async function adminUpdateProduct(req, res, next) {
     }
 
     const product = await prisma.product.update({ where: { id }, data, include: { images: true } });
+    if (urlsToDelete.length > 0) {
+      await Promise.all(urlsToDelete.map((u) => deleteUploadedFileUrl(u)));
+    }
     await logAdminAction(req.admin.id, 'UPDATE_PRODUCT', `Updated product #${id}`, req.ip);
     await cacheDelPattern('mha:*');
     res.json({ product });
@@ -849,7 +870,10 @@ export async function adminRestoreProduct(req, res, next) {
 export async function adminPermanentDeleteProduct(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const existing = await prisma.product.findUnique({ where: { id }, select: { id: true, name: true } });
+    const existing = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, name: true, imageUrl: true, images: { select: { imageUrl: true } } },
+    });
     if (!existing) throw new AppError('Product not found', 404);
 
     const hasOrders = await prisma.orderItem.count({ where: { productId: id } });
@@ -865,6 +889,11 @@ export async function adminPermanentDeleteProduct(req, res, next) {
       prisma.review.deleteMany({ where: { productId: id } }),
       prisma.product.delete({ where: { id } }),
     ]);
+
+    const mediaToDelete = [existing.imageUrl, ...(existing.images || []).map((m) => m.imageUrl)].filter(Boolean);
+    if (mediaToDelete.length > 0) {
+      await Promise.all(mediaToDelete.map((u) => deleteUploadedFileUrl(u)));
+    }
 
     await logAdminAction(req.admin.id, 'PERMANENT_DELETE_PRODUCT', `Permanently deleted product #${id}: ${existing.name}`, req.ip);
     await cacheDelPattern('mha:*');
