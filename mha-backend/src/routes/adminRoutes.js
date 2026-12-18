@@ -19,6 +19,9 @@ import {
   adminBulkImportProducts,
   adminUpdateProduct,
   adminDeleteProduct,
+  adminListTrashedProducts,
+  adminRestoreProduct,
+  adminPermanentDeleteProduct,
   adminUpsertCategory,
   adminListOrders,
   adminShipOrderViaShiprocket,
@@ -107,10 +110,13 @@ const uploadProductMedia = upload.fields([
   { name: 'video', maxCount: 1 },
 ]);
 
+router.get('/products/trash', requirePermission('products'), adminListTrashedProducts);
 router.post('/products', requirePermission('products'), uploadProductMedia, adminCreateProduct);
 router.post('/products/bulk', requirePermission('products'), adminBulkImportProducts);
+router.post('/products/:id/restore', requirePermission('products'), adminRestoreProduct);
 router.put('/products/:id', requirePermission('products'), uploadProductMedia, adminUpdateProduct);
 router.delete('/products/:id', requirePermission('products'), adminDeleteProduct);
+router.delete('/products/:id/permanent', requirePermission('products'), adminPermanentDeleteProduct);
 router.post('/categories', requirePermission('categories'), upload.single('image'), adminUpsertCategory);
 
 router.get('/orders', requirePermission('orders'), adminListOrders);

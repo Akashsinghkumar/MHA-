@@ -104,6 +104,8 @@ const TrashIcon = () => (
 export default function ProductsPage() {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
+  const [trashedProducts, setTrashedProducts] = useState([]);
+  const [listTab, setListTab] = useState('active'); // 'active' | 'trash'
   const [categories, setCategories] = useState([]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -146,8 +148,13 @@ export default function ProductsPage() {
 
   async function load() {
     try {
-      const [pRes, cRes] = await Promise.all([apiFetch('/products?limit=200'), apiFetch('/categories')]);
+      const [pRes, tRes, cRes] = await Promise.all([
+        apiFetch('/products?limit=200'),
+        apiFetch('/admin/products/trash').catch(() => ({ products: [] })),
+        apiFetch('/categories'),
+      ]);
       setProducts(pRes.products || []);
+      setTrashedProducts(tRes.products || []);
       setCategories(cRes.categories || []);
     } catch (e) {
       setErr(e.message || 'Failed to load products');
@@ -554,11 +561,36 @@ export default function ProductsPage() {
 
   async function handleRemove(id) {
     setOpenMenuId(null);
-    if (!confirm('Deactivate this product?')) return;
+    if (!confirm('Move this product to Trash? You can recover it later from Trash.')) return;
     await apiFetch(`/admin/products/${id}`, { method: 'DELETE' });
     setSelectedIds((prev) => prev.filter((x) => x !== id));
-    setMsg('Product removed.');
+    setMsg('Product moved to Trash.');
     load();
+  }
+
+  async function handleRestore(p) {
+    setErr('');
+    setMsg('');
+    try {
+      const res = await apiFetch(`/admin/products/${p.id}/restore`, { method: 'POST' });
+      setMsg(res.message || `Recovered "${p.name}".`);
+      load();
+    } catch (e) {
+      setErr(e.message || 'Could not recover product');
+    }
+  }
+
+  async function handlePermanentDelete(p) {
+    if (!confirm(`Permanently delete "${p.name}"? This cannot be undone.`)) return;
+    setErr('');
+    setMsg('');
+    try {
+      const res = await apiFetch(`/admin/products/${p.id}/permanent`, { method: 'DELETE' });
+      setMsg(res.message || `Permanently deleted "${p.name}".`);
+      load();
+    } catch (e) {
+      setErr(e.message || 'Could not permanently delete product');
+    }
   }
 
   async function handleBulkRemove() {
@@ -1309,11 +1341,26 @@ export default function ProductsPage() {
       <>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <h3 style={{ margin: 0 }}>All Products ({filteredProducts.length})</h3>
-          {selectedIds.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn sm ${listTab === 'active' ? '' : 'ghost'}`}
+            onClick={() => setListTab('active')}
+          >
+            All Products ({filteredProducts.length})
+          </button>
+          <button
+            type="button"
+            className={`btn sm ${listTab === 'trash' ? 'danger' : 'ghost'}`}
+            onClick={() => setListTab('trash')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <TrashIcon />
+            <span>Trash ({trashedProducts.length})</span>
+          </button>
+          {listTab === 'active' && selectedIds.length > 0 && (
             <button type="button" className="btn sm danger" onClick={handleBulkRemove}>
-              Delete Selected ({selectedIds.length})
+              Move Selected to Trash ({selectedIds.length})
             </button>
           )}
         </div>
@@ -1355,6 +1402,65 @@ export default function ProductsPage() {
         </div>
       )}
 
+      {listTab === 'trash' ? (
+        <div className="mha-list-wrap">
+          <table className="mha-list-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Deleted On</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trashedProducts
+                .filter((p) => {
+                  const q = search.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(p.name || '').toLowerCase().includes(q) ||
+                    String(p.category?.name || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        {p.imageUrl && (
+                          <img
+                            src={resolveImg(p.imageUrl)}
+                            alt={p.name}
+                            style={{ width: '42px', height: '42px', borderRadius: '8px', objectFit: 'cover', flexShrink: 0, opacity: 0.75, border: '1px solid var(--ln)' }}
+                          />
+                        )}
+                        <div>
+                          <b style={{ display: 'block' }}>{p.name}</b>
+                          <small style={{ color: 'var(--mut)' }}>{p.subcategory || p.brand || 'MHA'}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{p.category?.name || '—'}</td>
+                    <td><b>{inr(p.offerPrice)}</b></td>
+                    <td><small style={{ color: 'var(--mut)' }}>{p.updatedAt ? new Date(p.updatedAt).toLocaleString() : '—'}</small></td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button type="button" className="btn sm teal" onClick={() => handleRestore(p)}>
+                        Recover
+                      </button>{' '}
+                      <button type="button" className="btn sm danger" onClick={() => handlePermanentDelete(p)}>
+                        Delete Forever
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              {trashedProducts.length === 0 && (
+                <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--mut)' }}>Trash is empty.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className="mha-list-wrap" ref={menuWrapRef}>
         <table className="mha-list-table">
           <thead>
@@ -1490,6 +1596,7 @@ export default function ProductsPage() {
           </tbody>
         </table>
       </div>
+      )}
       </>
       )}
     </>

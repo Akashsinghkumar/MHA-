@@ -784,8 +784,65 @@ export async function adminDeleteProduct(req, res, next) {
   try {
     const id = Number(req.params.id);
     await prisma.product.update({ where: { id }, data: { isActive: false } });
-    await logAdminAction(req.admin.id, 'DELETE_PRODUCT', `Deactivated product #${id}`, req.ip);
-    res.json({ message: 'Product deactivated' });
+    await logAdminAction(req.admin.id, 'DELETE_PRODUCT', `Moved product #${id} to Trash`, req.ip);
+    res.json({ message: 'Product moved to Trash' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminListTrashedProducts(_req, res, next) {
+  try {
+    const products = await prisma.product.findMany({
+      where: { isActive: false },
+      include: {
+        category: { select: { id: true, name: true, slug: true } },
+        images: { orderBy: { sortOrder: 'asc' } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    res.json({ products });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminRestoreProduct(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const product = await prisma.product.update({
+      where: { id },
+      data: { isActive: true },
+    });
+    await logAdminAction(req.admin.id, 'RESTORE_PRODUCT', `Restored product #${id}: ${product.name}`, req.ip);
+    res.json({ product, message: `Recovered "${product.name}" from Trash.` });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminPermanentDeleteProduct(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const existing = await prisma.product.findUnique({ where: { id }, select: { id: true, name: true } });
+    if (!existing) throw new AppError('Product not found', 404);
+
+    const hasOrders = await prisma.orderItem.count({ where: { productId: id } });
+    if (hasOrders > 0) {
+      throw new AppError('This product has past orders and cannot be permanently deleted; keep it in Trash or recover it.', 409);
+    }
+
+    await prisma.$transaction([
+      prisma.productImage.deleteMany({ where: { productId: id } }),
+      prisma.offerProduct.deleteMany({ where: { productId: id } }),
+      prisma.cartItem.deleteMany({ where: { productId: id } }),
+      prisma.wishlist.deleteMany({ where: { productId: id } }),
+      prisma.review.deleteMany({ where: { productId: id } }),
+      prisma.product.delete({ where: { id } }),
+    ]);
+
+    await logAdminAction(req.admin.id, 'PERMANENT_DELETE_PRODUCT', `Permanently deleted product #${id}: ${existing.name}`, req.ip);
+    res.json({ message: `Permanently deleted "${existing.name}".` });
   } catch (err) {
     next(err);
   }
