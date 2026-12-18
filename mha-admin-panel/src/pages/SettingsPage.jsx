@@ -708,9 +708,12 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         className="btn sm"
+                        title="View All Details"
+                        aria-label="View All Details"
+                        style={{ padding: '6px 10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         onClick={() => openStaffDetail(s)}
                       >
-                        View All Details
+                        <EyeToggleIcon open />
                       </button>
                       {s.id !== currentAdmin?.id && (
                         <>
